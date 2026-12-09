@@ -57,7 +57,10 @@ Reglas acordadas:
 - ❓ Número exclusivo para el negocio (Mari lo preguntó; Héctor lo ve conveniente).
 - Requiere API oficial de WhatsApp Business o un proveedor; revisar costos por conversación.
 
-### Fase 4 · Panel de administración 🟡 (faltante, por construir)
+### Fase 4 · Panel de administración ✅ (primera versión; guía en `docs/ADMIN.md`)
+Hecho: inicio de sesión con Google para clientes (quedan en revisión), panel `/admin` con CRUD de fechas, testimonios y vales, validación de clientes, ajustes del sitio y métricas. Pendiente: correo(s) de administración que dará Mari, Client ID de Google, base de datos D1 en producción, aviso de privacidad.
+
+Diseño original:
 Para que Mari publique contenido y valide clientes sin tocar código.
 
 Funciones mínimas:
