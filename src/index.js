@@ -29,6 +29,28 @@ const RESOURCES = {
       publicado: { t: 'bool' },
     },
   },
+  recursos: {
+    order: 'orden, id',
+    fields: {
+      titulo: { t: 'text', req: true, max: 120 },
+      descripcion: { t: 'text', max: 400 },
+      enlace: { t: 'url', req: true, max: 300 },
+      orden: { t: 'int' },
+      publicado: { t: 'bool' },
+    },
+  },
+  articulos: {
+    order: 'id DESC',
+    stamp: true,
+    bodyMax: 40000,
+    fields: {
+      titulo: { t: 'text', req: true, max: 160 },
+      resumen: { t: 'text', max: 300 },
+      cuerpo: { t: 'text', req: true, max: 20000 },
+      fecha: { t: 'text', max: 60 },
+      publicado: { t: 'bool' },
+    },
+  },
   vales: {
     order: 'id DESC',
     fields: {
@@ -54,6 +76,11 @@ function clean(body, fields, creating) {
       const n = Number(v);
       if (!Number.isInteger(n) || Math.abs(n) > 100000) throw new HttpError(400, `"${name}" debe ser un número entero.`);
       out[name] = n;
+    } else if (def.t === 'url') {
+      v = v === null ? '' : String(v).trim();
+      if (!v && !def.req) { out[name] = null; continue; }
+      if (v.length > def.max || !/^https:\/\//i.test(v)) throw new HttpError(400, `"${name}" debe ser un enlace que empiece con https://`);
+      out[name] = v;
     } else {
       v = v === null ? '' : String(v).trim();
       if (def.req && !v) throw new HttpError(400, `El campo "${name}" no puede estar vacío.`);
@@ -92,7 +119,8 @@ async function crud(request, env, name, id) {
     return json({ items: results });
   }
   if (method === 'POST' && !id) {
-    const data = clean(await readJson(request), res.fields, true);
+    const data = clean(await readJson(request, res.bodyMax), res.fields, true);
+    if (res.stamp) data.created_at = now();
     try {
       if (name === 'vales') {
         data.created_at = now();
@@ -113,7 +141,7 @@ async function crud(request, env, name, id) {
     }
   }
   if (id && method === 'PATCH') {
-    const data = clean(await readJson(request), res.fields, false);
+    const data = clean(await readJson(request, res.bodyMax), res.fields, false);
     const cols = Object.keys(data);
     if (!cols.length) throw new HttpError(400, 'No hay cambios que guardar.');
     try {
@@ -144,6 +172,11 @@ const SETTINGS = {
   libroUrl: (v) => {
     const s = String(v).trim();
     if (s.length > 300 || !/^https:\/\//i.test(s)) throw new HttpError(400, 'El enlace del libro debe empezar con https://');
+    return s;
+  },
+  sobreMi: (v) => {
+    const s = String(v ?? '').trim();
+    if (s.length > 1500) throw new HttpError(400, 'El texto "Sobre mí" admite máximo 1500 caracteres.');
     return s;
   },
   pagosActivos: (v) => (v === true || v === '1' || v === 1 ? '1' : '0'),
@@ -284,13 +317,15 @@ async function loginGoogle(request, env) {
 }
 
 async function publicConfig(env) {
-  const [settings, ev, te] = await Promise.all([
+  const [settings, ev, te, rec, art] = await Promise.all([
     readSettings(env),
     env.DB.prepare('SELECT tipo, fecha, lugar, cupo FROM eventos WHERE publicado = 1 ORDER BY orden, id').all(),
     env.DB.prepare('SELECT texto, nombre, contexto FROM testimonios WHERE publicado = 1 AND permiso = 1 ORDER BY id DESC').all(),
+    env.DB.prepare('SELECT titulo, descripcion, enlace FROM recursos WHERE publicado = 1 ORDER BY orden, id').all(),
+    env.DB.prepare('SELECT id, titulo, resumen, fecha FROM articulos WHERE publicado = 1 ORDER BY id DESC LIMIT 20').all(),
   ]);
   return json(
-    { ...settings, eventos: ev.results, testimonios: te.results, googleClientId: env.GOOGLE_CLIENT_ID || '' },
+    { ...settings, eventos: ev.results, testimonios: te.results, recursos: rec.results, articulos: art.results, googleClientId: env.GOOGLE_CLIENT_ID || '' },
     200,
     { 'Cache-Control': 'public, max-age=30' }
   );
@@ -307,6 +342,12 @@ async function handleApi(request, env, url) {
   if (method !== 'GET' && method !== 'HEAD') checkOrigin(request, url);
 
   if (pathname === '/api/public/config' && method === 'GET') return publicConfig(env);
+  const art = pathname.match(/^\/api\/public\/articulos\/(\d+)$/);
+  if (art && method === 'GET') {
+    const row = await env.DB.prepare('SELECT id, titulo, resumen, cuerpo, fecha FROM articulos WHERE id = ? AND publicado = 1').bind(Number(art[1])).first();
+    if (!row) throw new HttpError(404, 'No encontrado.');
+    return json(row, 200, { 'Cache-Control': 'public, max-age=30' });
+  }
   if (pathname === '/api/auth/google' && method === 'POST') return loginGoogle(request, env);
   if (pathname === '/api/auth/logout' && method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
   if (pathname === '/api/me' && method === 'GET') return json({ user: publicUser(await currentUser(request, env)) });
