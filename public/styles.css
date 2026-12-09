@@ -46,7 +46,7 @@ p { margin: 0 0 1em; max-width: 62ch; }
 .btn-light:hover { background: var(--dawn); }
 
 /* Hero */
-.hero { display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; gap: 2rem; padding: clamp(2.5rem, 7vw, 6rem) var(--pad) 0; min-height: 80vh; background: linear-gradient(180deg, var(--paper) 55%, #E3F3F4); }
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; gap: 2rem; padding: clamp(2.5rem, 7vw, 6rem) var(--pad) 0; min-height: 80vh; background: linear-gradient(180deg, var(--paper) 45%, #E3F3F4 80%, #FBE6D2); }
 .kicker { font-size: .95rem; color: var(--gray); margin-bottom: 1.2rem; }
 .lead { font-size: 1.15rem; color: var(--gray); margin-bottom: 2rem; }
 .cta-row { display: flex; flex-wrap: wrap; gap: .8rem; }
