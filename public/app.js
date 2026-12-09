@@ -12,6 +12,7 @@
       c.setAttribute('cx', (200 + r * Math.cos(a)).toFixed(2));
       c.setAttribute('cy', (200 + r * Math.sin(a)).toFixed(2));
       c.setAttribute('r', '7');
+      c.style.setProperty('--i', i);
       dots.appendChild(c);
     }
   }
@@ -112,4 +113,43 @@
       '_blank', 'noopener'
     );
   });
+})();
+
+// Animaciones de scroll
+(function () {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+  document.documentElement.classList.add('anim');
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' });
+  // Los elementos con clip-path no cuentan como "visibles" para el observer con umbral alto
+  const ioClip = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('in'); ioClip.unobserve(e.target); }
+    });
+  }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
+  document.querySelectorAll('[data-reveal]').forEach((el) =>
+    (['wipe', 'grow'].includes(el.dataset.reveal) ? ioClip : io).observe(el));
+  requestAnimationFrame(() => document.documentElement.classList.add('loaded'));
+
+  // Traslación suave ligada al scroll (sol del hero y portada del libro)
+  const sun = document.querySelector('.sun-wrap');
+  const cover = document.querySelector('.book-cover img');
+  let ticking = false;
+  const update = () => {
+    const y = window.scrollY, vh = window.innerHeight;
+    if (sun) sun.style.setProperty('--py', Math.min(y, vh) * 0.18 + 'px');
+    if (cover) {
+      const r = cover.getBoundingClientRect();
+      const p = (r.top + r.height / 2 - vh / 2) / vh;
+      cover.style.setProperty('--cy', Math.max(-1, Math.min(1, p)) * -24 + 'px');
+    }
+    ticking = false;
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
 })();

@@ -37,10 +37,10 @@
   <main id="contenido">
     <section class="hero" id="inicio">
       <div class="hero-copy">
-        <p class="kicker">Mentora, coach, escritora y conferencista internacional</p>
-        <h1>Impulso procesos de transformación humana con alma, claridad y sentido.</h1>
-        <p class="lead">Acompaño a personas y líderes conscientes a habitar su propósito, cultivar el bienestar y construir entornos más humanos, sanos y sostenibles.</p>
-        <div class="cta-row">
+        <p class="kicker" data-load style="--d:.1s">Mentora, coach, escritora y conferencista internacional</p>
+        <h1 data-load style="--d:.25s">Impulso procesos de transformación humana con alma, claridad y sentido.</h1>
+        <p class="lead" data-load style="--d:.45s">Acompaño a personas y líderes conscientes a habitar su propósito, cultivar el bienestar y construir entornos más humanos, sanos y sostenibles.</p>
+        <div class="cta-row" data-load style="--d:.6s">
           <a class="btn btn-solid" href="#empresas">Soy una organización</a>
           <a class="btn btn-line" href="#personas">Soy una persona</a>
         </div>
@@ -66,20 +66,20 @@
     </section>
 
     <section class="split" id="empresas" aria-labelledby="h-empresas">
-      <div class="split-head">
-        <h2 id="h-empresas">Para organizaciones</h2>
+      <div class="split-head" data-reveal="left">
+        <h2 id="h-empresas" data-reveal="wipe">Para organizaciones</h2>
         <p>Equipos que se sienten bien trabajan mejor y permanecen más. Diseño y acompaño procesos que alinean el bienestar de las personas con la continuidad de la organización. Voy a tu empresa, o trabajamos en línea.</p>
         <a class="btn btn-light" href="#agenda" data-servicio="Consultoría u organización">Platicar sobre mi equipo</a>
       </div>
       <div class="split-body">
-        <article>
+        <article data-reveal="right" style="--d:.1s">
           <h3>Consultoría de desarrollo y bienestar organizacional</h3>
           <p>Acompañamiento estratégico y humano para impulsar culturas laborales sanas, conscientes y sostenibles.</p>
         </article>
-        <article>
+        <article data-reveal="right" style="--d:.25s">
           <h3>Capacitación y habilidades blandas</h3>
           <p>Programas y talleres para fortalecer la cultura y el desempeño de los equipos, desde una mirada humana y práctica.</p>
-          <ul class="chips">
+          <ul class="chips" data-reveal="stagger">
             <li>Liderazgo</li><li>Comunicación</li><li>Resiliencia</li><li>Toma de decisiones</li><li>Entornos humanamente sostenibles</li><li>Desarrollo de talento</li>
           </ul>
           <p class="note">También diseño cursos a la medida de cada empresa.</p>
@@ -88,9 +88,9 @@
     </section>
 
     <section class="people" id="personas" aria-labelledby="h-personas">
-      <h2 id="h-personas">Para personas y comunidad</h2>
+      <h2 id="h-personas" data-reveal="wipe">Para personas y comunidad</h2>
 
-      <div class="featured">
+      <div class="featured" data-reveal="grow">
         <div>
           <h3>Bienestar emocional y propósito</h3>
           <p class="sub">Proceso 1 a 1 · 12 sesiones</p>
@@ -100,29 +100,28 @@
       </div>
 
       <div class="duo">
-        <article>
+        <article data-reveal="up">
           <h3>Círculos de palabra</h3>
           <p>Espacios íntimos y seguros de escucha consciente para compartir, reflexionar y reconectar con lo esencial, en comunidad. Cupo limitado y reserva previa.</p>
         </article>
-        <article>
+        <article data-reveal="up" style="--d:.15s">
           <h3>Cursos, talleres, experiencias inmersivas y retiros</h3>
           <p>Encuentros vivenciales, en distintos formatos y duraciones, para profundizar en el autoconocimiento, el desarrollo humano y el bienestar integral.</p>
         </article>
       </div>
 
-      <div class="dates" aria-live="polite">
+      <div class="dates" data-reveal="up" aria-live="polite">
         <h3>Próximas fechas</h3>
         <ul id="eventos"></ul>
       </div>
     </section>
 
     <section class="book" id="libro" aria-labelledby="h-libro">
-      <div class="book-cover" aria-hidden="true">
-        <img src="/logo/avatar-mv-inverso-transparente.svg" alt="" width="120" height="120">
-        <span>La Incógnita de la Felicidad</span>
+      <div class="book-cover" data-reveal="cover">
+        <img src="/img/libro-incognita-felicidad.webp" alt="Portada del libro La Incógnita de la Felicidad, de María C. Visoso" width="311" height="466" loading="lazy">
       </div>
-      <div>
-        <h2 id="h-libro">La Incógnita de la Felicidad</h2>
+      <div data-reveal="right">
+        <h2 id="h-libro" data-reveal="wipe">La Incógnita de la Felicidad</h2>
         <p class="sub">Una guía de transformación para una vida extraordinaria</p>
         <p>El libro de María C. Visoso, en su segunda edición. Disponible en Amazon.</p>
         <p>Si coincidimos en un curso o taller, también puedes conseguir un ejemplar firmado por la autora con entrega en persona.</p>
@@ -136,7 +135,7 @@
     </section>
 
     <section class="agenda" id="agenda" aria-labelledby="h-agenda">
-      <div class="agenda-info">
+      <div class="agenda-info" data-reveal="left">
         <h2 id="h-agenda">Agenda tu sesión</h2>
         <p>Tu lugar se confirma con el pago completo por adelantado. Así cuidamos el tiempo de todas las personas y los grupos se mantienen comprometidos.</p>
         <ul class="rules">
@@ -147,7 +146,7 @@
         <p class="note" id="nota-pago"></p>
       </div>
 
-      <form id="form-agenda" class="card" novalidate>
+      <form id="form-agenda" class="card" data-reveal="right" novalidate>
         <h3>Solicitar sesión</h3>
         <label>Tu nombre
           <input name="nombre" autocomplete="name" required>
@@ -176,9 +175,9 @@
     </section>
 
     <section class="gift" id="regalo" aria-labelledby="h-regalo">
-      <h2 id="h-regalo">Regala una experiencia</h2>
+      <h2 id="h-regalo" data-reveal="wipe">Regala una experiencia</h2>
       <p>Sesiones, círculos, talleres, cursos o retiros: regálale a alguien un espacio para su bienestar.</p>
-      <form id="form-regalo" class="inline-form" novalidate>
+      <form id="form-regalo" class="inline-form" data-reveal="up" novalidate>
         <label>Tu nombre
           <input name="quien" autocomplete="name" required>
         </label>
