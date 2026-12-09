@@ -1,0 +1,249 @@
+(function () {
+  const app = document.getElementById('app');
+
+  // Crea elementos con textContent: nunca se inserta HTML de la base de datos.
+  const h = (tag, props, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === false || v == null) continue;
+      if (k === 'class') n.className = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'value') n.value = v;
+      else if (k === 'checked') n.checked = !!v;
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    kids.flat().forEach((c) => n.append(c == null ? '' : c));
+    return n;
+  };
+  const fecha = (t) => (t ? new Date(t * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const si = (v) => h('span', { class: 'pill ' + (v ? 'si' : 'no') }, v ? 'Sí' : 'No');
+
+  const DEFS = {
+    eventos: {
+      titulo: 'Próximas fechas', nuevo: 'Nueva fecha',
+      cols: [['tipo', 'Tipo'], ['fecha', 'Fecha'], ['lugar', 'Lugar'], ['cupo', 'Cupo'], ['publicado', 'Publicado', 'bool']],
+      campos: [
+        { k: 'tipo', l: 'Tipo (círculo, retiro, taller…)', req: 1 },
+        { k: 'fecha', l: 'Fecha y hora', req: 1, ph: 'Sábado 17 de enero, 10:00' },
+        { k: 'lugar', l: 'Lugar', ph: 'En línea, hacienda…' },
+        { k: 'cupo', l: 'Cupo', ph: '12 lugares' },
+        { k: 'orden', l: 'Orden (menor primero)', type: 'number' },
+        { k: 'publicado', l: 'Publicar en el sitio', type: 'bool' },
+      ],
+    },
+    testimonios: {
+      titulo: 'Testimonios', nuevo: 'Nuevo testimonio',
+      cols: [['texto', 'Testimonio'], ['nombre', 'Nombre'], ['permiso', 'Permiso', 'bool'], ['publicado', 'Publicado', 'bool']],
+      campos: [
+        { k: 'texto', l: 'Testimonio', req: 1, area: 1 },
+        { k: 'nombre', l: 'Nombre' },
+        { k: 'contexto', l: 'Contexto (ej. participante de un círculo)' },
+        { k: 'permiso', l: 'La persona dio su permiso para publicarlo', type: 'bool' },
+        { k: 'publicado', l: 'Publicar en el sitio (requiere permiso)', type: 'bool' },
+      ],
+    },
+    vales: {
+      titulo: 'Vales de regalo', nuevo: 'Nuevo vale',
+      cols: [['codigo', 'Código'], ['servicio', 'Regalo'], ['comprador', 'Comprador'], ['destinatario', 'Para'], ['canjeado', 'Canjeado', 'bool']],
+      campos: [
+        { k: 'servicio', l: 'Qué se regala', req: 1, ph: 'Sesiones, círculo, retiro…' },
+        { k: 'comprador', l: 'Quién lo compra', req: 1 },
+        { k: 'destinatario', l: 'Para quién' },
+        { k: 'canjeado', l: 'Ya fue canjeado', type: 'bool' },
+      ],
+    },
+  };
+  const TABS = [['resumen', 'Resumen'], ['users', 'Clientes'], ['eventos', 'Fechas'], ['testimonios', 'Testimonios'], ['vales', 'Vales'], ['ajustes', 'Ajustes']];
+
+  // ---------- Arranque ----------
+  async function boot() {
+    let user;
+    try { user = await MV.me(); } catch (e) { return pantalla(e.message); }
+    if (!user) return login();
+    if (user.role !== 'admin') {
+      return pantalla('Esta cuenta no tiene acceso de administración.', user);
+    }
+    shell(user);
+  }
+
+  function pantalla(msg, user) {
+    app.replaceChildren(h('div', { class: 'a-login' },
+      h('h1', {}, 'Panel'), h('p', {}, msg),
+      user && h('button', { class: 'btn btn-line', onclick: async () => { await MV.logout(); boot(); } }, 'Cerrar sesión'),
+      h('a', { href: '/' }, 'Volver al sitio')));
+  }
+
+  function login(error) {
+    const msg = h('p', { class: 'a-msg err', role: 'alert' }, error ? error.message : '');
+    const btn = h('div');
+    app.replaceChildren(h('div', { class: 'a-login' }, h('h1', {}, 'Panel de administración'),
+      h('p', {}, 'Inicia sesión con la cuenta de Google autorizada.'), btn, msg));
+    MV.googleButton(btn, () => boot(), (e) => { msg.textContent = e.message; });
+  }
+
+  function shell(user) {
+    const main = h('main', { class: 'a-main', id: 'panel', tabindex: '-1' });
+    const tabs = h('nav', { class: 'a-tabs', role: 'tablist', 'aria-label': 'Secciones' });
+    const go = (id) => {
+      tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+      main.replaceChildren(h('p', { class: 'loading' }, 'Cargando…'));
+      VISTAS[id](main).catch((e) => main.replaceChildren(h('p', { class: 'a-msg err' }, e.message)));
+    };
+    TABS.forEach(([id, l]) => tabs.append(h('button', { role: 'tab', 'data-id': id, onclick: () => go(id) }, l)));
+    app.replaceChildren(
+      h('header', { class: 'a-head' },
+        h('strong', {}, 'Panel · María C. Visoso'),
+        h('div', { class: 'who' },
+          user.foto && h('img', { class: 'avatar', src: user.foto, alt: '', referrerpolicy: 'no-referrer' }),
+          h('span', {}, user.email),
+          h('a', { href: '/', target: '_blank', rel: 'noopener' }, 'Ver sitio'),
+          h('button', { class: 'btn-sm', onclick: async () => { await MV.logout(); boot(); } }, 'Salir'))),
+      tabs, main);
+    go('resumen');
+  }
+
+  // ---------- Vistas ----------
+  const VISTAS = {
+    async resumen(main) {
+      const m = await MV.api('/api/admin/metrics');
+      const card = (n, l) => h('div', { class: 'a-card' }, h('b', {}, String(n)), h('span', {}, l));
+      const barras = (serie, vacio) => {
+        if (!serie.length) return h('p', { class: 'a-bar-empty' }, vacio);
+        const max = Math.max(...serie.map((d) => d.n));
+        return h('div', { class: 'a-bars' }, serie.map((d) =>
+          h('i', { style: `height:${Math.max(4, (d.n / max) * 100)}%`, title: `${d.dia}: ${d.n}` })));
+      };
+      main.replaceChildren(
+        h('h2', {}, 'Resumen'),
+        h('div', { class: 'a-cards' },
+          card(m.clientes.total, 'Clientes registrados'),
+          card(m.clientes.pendiente, 'Por validar'),
+          card(m.clientes.aprobada, 'Aprobados'),
+          card(m.registros.dias7, 'Registros (7 días)'),
+          card(m.inicios.personas7, 'Personas activas (7 días)'),
+          card(m.inicios.personas30, 'Personas activas (30 días)')),
+        h('h3', {}, 'Registros nuevos por día (30 días)'), barras(m.registros.porDia, 'Aún no hay registros en este periodo.'),
+        h('h3', {}, 'Inicios de sesión por día (30 días)'), barras(m.inicios.porDia, 'Aún no hay inicios de sesión en este periodo.'),
+        h('div', { class: 'a-cards' },
+          card(`${m.eventos.publicados} de ${m.eventos.total}`, 'Fechas publicadas'),
+          card(`${m.testimonios.publicados} de ${m.testimonios.total}`, 'Testimonios publicados'),
+          card(`${m.vales.canjeados} de ${m.vales.total}`, 'Vales canjeados')),
+        h('p', { class: 'a-bar-empty' }, 'Las métricas cuentan registros e inicios de sesión de clientes; no se rastrean visitas anónimas al sitio.'));
+    },
+
+    async users(main) {
+      const { items } = await MV.api('/api/admin/users');
+      const msg = h('p', { class: 'a-msg', role: 'status' });
+      const cambiar = async (u, status) => {
+        try { await MV.api('/api/admin/users/' + u.id, { method: 'PATCH', body: JSON.stringify({ status }) }); VISTAS.users(main); }
+        catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+      };
+      const borrar = async (u) => {
+        if (!confirm(`¿Eliminar a ${u.email}? Se borran su registro y su historial de inicios de sesión.`)) return;
+        try { await MV.api('/api/admin/users/' + u.id, { method: 'DELETE' }); VISTAS.users(main); }
+        catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+      };
+      const orden = { pendiente: 0, aprobada: 1, rechazada: 2 };
+      items.sort((a, b) => (a.role === 'admin') - (b.role === 'admin') || orden[a.status] - orden[b.status]);
+      main.replaceChildren(
+        h('div', { class: 'a-toolbar' }, h('h2', {}, 'Clientes'), h('span', {}, `${items.length} personas`)),
+        msg,
+        items.length ? h('div', { class: 'a-table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Persona', 'Estado', 'Registro', 'Último acceso', 'Accesos', ''].map((t) => h('th', {}, t)))),
+          h('tbody', {}, items.map((u) => h('tr', {},
+            h('td', {}, h('strong', {}, u.nombre || '—'), h('br'), u.email, u.role === 'admin' ? ' (admin)' : ''),
+            h('td', {}, h('span', { class: 'pill ' + u.status }, u.status)),
+            h('td', {}, fecha(u.created_at)), h('td', {}, fecha(u.last_login_at)), h('td', {}, String(u.login_count)),
+            h('td', { class: 'acciones' }, u.role === 'admin' ? '' : [
+              u.status !== 'aprobada' && h('button', { class: 'btn-sm', onclick: () => cambiar(u, 'aprobada') }, 'Aprobar'), ' ',
+              u.status !== 'rechazada' && h('button', { class: 'btn-sm', onclick: () => cambiar(u, 'rechazada') }, 'Rechazar'), ' ',
+              h('button', { class: 'btn-sm peligro', onclick: () => borrar(u) }, 'Eliminar')])))
+          ))) : h('p', {}, 'Todavía no hay clientes registrados.'));
+    },
+
+    ajustes: async (main) => {
+      const s = await MV.api('/api/admin/ajustes');
+      const msg = h('p', { class: 'a-msg', role: 'status' });
+      const wa = h('input', { id: 'a-wa', value: s.whatsapp || '', inputmode: 'tel', placeholder: '5255…' });
+      const libro = h('input', { id: 'a-libro', value: s.libroUrl || '', placeholder: 'https://…' });
+      const pagos = h('input', { id: 'a-pagos', type: 'checkbox', checked: !!s.pagosActivos });
+      main.replaceChildren(h('h2', {}, 'Ajustes del sitio'), h('form', {
+        class: 'a-form', onsubmit: async (ev) => {
+          ev.preventDefault();
+          try {
+            await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, pagosActivos: pagos.checked }) });
+            msg.className = 'a-msg ok'; msg.textContent = 'Guardado. El sitio lo mostrará en menos de un minuto.';
+          } catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+        } },
+        h('label', { for: 'a-wa' }, 'WhatsApp (con lada de país, solo números)', wa),
+        h('label', { for: 'a-libro' }, 'Enlace de Amazon del libro', libro),
+        h('label', { class: 'radio' }, pagos, 'Pagos en línea activos (déjalo apagado hasta conectar la pasarela)'),
+        h('div', { class: 'fila' }, h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar ajustes')), msg));
+    },
+  };
+
+  // CRUD genérico para fechas, testimonios y vales
+  Object.keys(DEFS).forEach((name) => {
+    VISTAS[name] = async function (main) {
+      const def = DEFS[name];
+      const { items } = await MV.api('/api/admin/' + name);
+      const msg = h('p', { class: 'a-msg', role: 'status' });
+      let editando = null;
+      const form = h('form', { class: 'a-form', hidden: true });
+      const titulo = h('h3');
+
+      const abrir = (row) => {
+        editando = row;
+        titulo.textContent = row ? 'Editar' : def.nuevo;
+        form.replaceChildren(titulo);
+        def.campos.forEach((c) => {
+          const id = `f-${name}-${c.k}`;
+          const val = row ? row[c.k] : (c.type === 'bool' ? 0 : '');
+          let input;
+          if (c.type === 'bool') input = h('input', { id, type: 'checkbox', checked: !!val });
+          else if (c.area) input = h('textarea', { id, rows: 4, maxlength: 1200 }), input.value = val ?? '';
+          else input = h('input', { id, type: c.type || 'text', placeholder: c.ph, value: val ?? '', required: !!c.req });
+          input.dataset.k = c.k;
+          form.append(h('label', { for: id, class: c.type === 'bool' ? 'radio' : '' }, c.type === 'bool' ? [input, c.l] : [c.l, input]));
+        });
+        form.append(h('div', { class: 'fila' },
+          h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar'),
+          h('button', { class: 'btn btn-line', type: 'button', onclick: () => { form.hidden = true; } }, 'Cancelar')));
+        form.hidden = false;
+        form.querySelector('input, textarea').focus();
+      };
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const body = {};
+        form.querySelectorAll('[data-k]').forEach((i) => {
+          body[i.dataset.k] = i.type === 'checkbox' ? i.checked : (i.type === 'number' ? (i.value === '' ? 0 : Number(i.value)) : i.value);
+        });
+        try {
+          await MV.api(`/api/admin/${name}${editando ? '/' + editando.id : ''}`, { method: editando ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+          VISTAS[name](main);
+        } catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+      });
+
+      const borrar = async (row) => {
+        if (!confirm('¿Eliminar este registro? No se puede deshacer.')) return;
+        try { await MV.api(`/api/admin/${name}/${row.id}`, { method: 'DELETE' }); VISTAS[name](main); }
+        catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+      };
+
+      main.replaceChildren(
+        h('div', { class: 'a-toolbar' }, h('h2', {}, def.titulo), h('button', { class: 'btn btn-solid', onclick: () => abrir(null) }, def.nuevo)),
+        form, msg,
+        items.length ? h('div', { class: 'a-table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, [...def.cols.map(([, l]) => h('th', {}, l)), h('th')])),
+          h('tbody', {}, items.map((row) => h('tr', {},
+            def.cols.map(([k, , t]) => h('td', {}, t === 'bool' ? si(row[k]) : (row[k] ?? ''))),
+            h('td', { class: 'acciones' },
+              h('button', { class: 'btn-sm', onclick: () => abrir(row) }, 'Editar'), ' ',
+              h('button', { class: 'btn-sm peligro', onclick: () => borrar(row) }, 'Eliminar'))))))
+        ) : h('p', {}, 'Aún no hay registros. Crea el primero con el botón de arriba.'));
+    };
+  });
+
+  boot();
+})();

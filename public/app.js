@@ -1,5 +1,16 @@
 (function () {
-  const cfg = window.MV_CONFIG || {};
+  const base = window.MV_CONFIG || {};
+  // Los datos publicados desde el panel (/admin) mandan; config.js queda como respaldo.
+  fetch('/api/public/config', { credentials: 'same-origin' })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .then((remote) => {
+      const cfg = Object.assign({}, base);
+      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
+      start(cfg);
+    });
+
+  function start(cfg) {
   const $ = (s) => document.querySelector(s);
 
   // Anillos de puntos (el "sol" del logo). El anillo exterior varía de tamaño
@@ -118,6 +129,7 @@
       '_blank', 'noopener'
     );
   });
+  }
 })();
 
 // Animaciones de scroll

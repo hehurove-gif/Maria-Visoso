@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi cuenta · María C. Visoso</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Poppins:wght@300;400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .account { min-height: 70vh; display: grid; place-items: center; padding: 3rem var(--pad); }
+    .account .card { width: min(100%, 460px); text-align: center; justify-items: center; }
+    .account img.avatar { width: 72px; height: 72px; border-radius: 50%; }
+    .status { padding: .5rem 1rem; border-radius: 999px; font-size: .95rem; }
+    .status.pendiente { background: #FFF1D6; color: #6B4A00; }
+    .status.aprobada { background: #DDF3E4; color: #14532D; }
+    .status.rechazada { background: #FBE0E0; color: #7A1F1F; }
+    .linklike { background: none; border: 0; color: var(--teal); text-decoration: underline; cursor: pointer; font: inherit; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="Volver al inicio">
+      <img src="/logo/avatar-mv-color.svg" alt="" width="44" height="44"><span>María C. Visoso</span>
+    </a>
+    <nav><a href="/">Volver al sitio</a></nav>
+  </header>
+  <main class="account">
+    <section class="card" aria-live="polite">
+      <h1 style="font-size:1.8rem">Mi cuenta</h1>
+      <div id="vista"><p>Cargando…</p></div>
+    </section>
+  </main>
+  <script src="/js/mv.js"></script>
+  <script src="/cuenta/cuenta.js"></script>
+</body>
+</html>
