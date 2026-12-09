@@ -2,20 +2,25 @@
   const cfg = window.MV_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
-  // Anillo de puntos (el "sol" del logo)
-  const dots = $('#dots');
-  if (dots) {
-    const n = 28, r = 176, ns = 'http://www.w3.org/2000/svg';
+  // Anillos de puntos (el "sol" del logo). El anillo exterior varía de tamaño
+  // para que el giro se note; el interior es más fino y gira al revés.
+  const ns = 'http://www.w3.org/2000/svg';
+  const ring = (id, n, r, sizes, cls) => {
+    const g = document.getElementById(id);
+    if (!g) return;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2;
       const c = document.createElementNS(ns, 'circle');
       c.setAttribute('cx', (200 + r * Math.cos(a)).toFixed(2));
       c.setAttribute('cy', (200 + r * Math.sin(a)).toFixed(2));
-      c.setAttribute('r', '7');
+      c.setAttribute('r', sizes[i % sizes.length]);
+      c.setAttribute('class', 'dot');
       c.style.setProperty('--i', i);
-      dots.appendChild(c);
+      g.appendChild(c);
     }
-  }
+  };
+  ring('dots-a', 28, 174, [8, 5.5, 4, 5.5]);
+  ring('dots-b', 40, 154, [2.6, 1.8]);
 
   $('#anio').textContent = new Date().getFullYear();
 
@@ -152,4 +157,44 @@
   };
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   update();
+})();
+
+// Giro de los puntos ligado al scroll (misma idea que la órbita de KOA-home):
+// cada píxel de scroll suma o resta grados, con inercia, más una deriva lenta.
+// Los puntos giran sobre su propio círculo, así que nunca salen del límite del sol.
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const outer = document.getElementById('dots-a');
+  const inner = document.getElementById('dots-b');
+  const wrap = document.querySelector('.sun-wrap');
+  if (!outer || !inner || !wrap) return;
+
+  const DEG_PER_PX = 0.35, DRIFT = 360 / 90;
+  let drift = 0, spin = 0, target = 0, lastY = window.scrollY, last = null, raf = 0;
+
+  const paint = () => {
+    const a = drift + spin;
+    outer.setAttribute('transform', 'rotate(' + a.toFixed(2) + ' 200 200)');
+    inner.setAttribute('transform', 'rotate(' + (-a * 0.7).toFixed(2) + ' 200 200)');
+  };
+  const tick = (now) => {
+    const dt = last === null ? 0 : Math.min(0.064, (now - last) / 1000);
+    last = now;
+    drift = (drift + DRIFT * dt) % 360;
+    spin += (target - spin) * Math.min(1, dt * 9);
+    paint();
+    raf = requestAnimationFrame(tick);
+  };
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    target += (y - lastY) * DEG_PER_PX;
+    lastY = y;
+  }, { passive: true });
+
+  new IntersectionObserver((es) => {
+    es.forEach((e) => {
+      if (e.isIntersecting && !raf) { last = null; raf = requestAnimationFrame(tick); }
+      else if (!e.isIntersecting && raf) { cancelAnimationFrame(raf); raf = 0; }
+    });
+  }).observe(wrap);
 })();
