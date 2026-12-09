@@ -1,9 +1,29 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "maria-visoso",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Solo /api/* pasa por el Worker; el resto lo sirven los assets directamente.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maria-visoso",
+      // Reemplazar con el id real que devuelve `npx wrangler d1 create maria-visoso`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Client ID de Google (no es secreto). Ver docs/ADMIN.md.
+    "GOOGLE_CLIENT_ID": "",
+    // Correos con acceso al panel, separados por coma. Pendiente: correo de Mari.
+    "ADMIN_EMAILS": ""
   }
+  // Secreto (no va aquí): npx wrangler secret put SESSION_SECRET
 }
