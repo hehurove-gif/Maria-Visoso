@@ -171,6 +171,13 @@ footer .credit a { color: #A9CDD1; }
 @media (max-width: 820px) {
   .top { flex-wrap: wrap; row-gap: .2rem; }
   .top nav { width: 100%; justify-content: space-between; gap: .4rem; }
-  .top nav a { font-size: .82rem; }
-  .top .nav-cta { padding: .35rem .9rem; }
+  .top nav a { font-size: .8rem; white-space: nowrap; }
+  .top .nav-cta { padding: .35rem .8rem; }
 }
+@media (max-width: 400px) {
+  .top { padding-left: .75rem; padding-right: .75rem; }
+  .top nav { gap: .25rem; }
+  .top nav a { font-size: .72rem; }
+  .top .nav-cta { padding: .3rem .6rem; }
+}
+@media (max-width: 340px) { .top nav a { font-size: .64rem; } .top .nav-cta { padding: .25rem .5rem; } }

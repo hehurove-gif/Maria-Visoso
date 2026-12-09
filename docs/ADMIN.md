@@ -6,7 +6,15 @@
 |---|---|---|
 | `/cuenta/` | Clientes | Inicio de sesión con Google. La persona queda **en revisión** hasta que Mari la aprueba o rechaza. |
 | `/admin/` | Administración | Resumen y métricas, clientes (aprobar, rechazar, eliminar), próximas fechas, testimonios, vales de regalo y ajustes del sitio. |
+| `/blog/` | Público | Lista de artículos y lectura de cada uno (`/blog/?id=…`), publicados desde el panel. |
 | `/api/*` | Sitio | Worker con base de datos D1. La landing lee fechas, testimonios, WhatsApp y enlace del libro desde `/api/public/config`; `public/data/config.js` queda como respaldo. |
+
+**Secciones editables desde el panel (pedido de Mari, 9 dic 2026)**
+- Menú: Sobre mí, Recursos Gratuitos, Blog, Libro, Agendar. "Mi cuenta" pasó al pie de página.
+- **Sobre mí:** el texto se edita en *Ajustes*. El de por defecto es provisional y solo usa datos que Mari dio en el chat; hay que pedirle su biografía y una foto.
+- **Recursos Gratuitos:** tarjetas con título, descripción y enlace https (PDF, video, carpeta). Sin recursos publicados se muestra un aviso con enlace a WhatsApp.
+- **Blog:** artículos en texto plano (párrafos separados por una línea en blanco). Sin artículos publicados se muestra un aviso.
+- Lo publicado puede tardar hasta 30 segundos en verse en el sitio (caché breve).
 
 **Reglas importantes**
 - Un testimonio solo se publica si está marcado "la persona dio su permiso" (la base de datos lo impone).

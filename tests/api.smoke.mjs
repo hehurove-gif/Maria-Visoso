@@ -60,13 +60,36 @@ assert.equal((await call('/api/me', { headers: client })).data.user.status, 'apr
 assert.equal((await call('/api/admin/users/2', { method: 'PATCH', headers: admin, body: { status: 'hack' } })).status, 400);
 assert.equal((await call('/api/admin/users/1', { method: 'PATCH', headers: admin, body: { status: 'rechazada' } })).status, 400);
 
+// Recursos gratuitos
+assert.equal((await call('/api/admin/recursos', { method: 'POST', headers: admin, body: { titulo: 'Guía', enlace: 'javascript:alert(1)' } })).status, 400);
+r = await call('/api/admin/recursos', { method: 'POST', headers: admin, body: { titulo: 'Guía de respiración', descripcion: 'PDF', enlace: 'https://example.com/guia.pdf', publicado: true } });
+assert.equal(r.status, 201); const recId = r.data.id;
+assert.equal((await call('/api/public/config')).data.recursos.length, 1);
+
+// Blog
+r = await call('/api/admin/articulos', { method: 'POST', headers: admin, body: { titulo: 'Primer artículo', resumen: 'Resumen', cuerpo: 'Párrafo uno.\n\nPárrafo dos.', fecha: '9 de diciembre de 2026' } });
+assert.equal(r.status, 201); const arId = r.data.id;
+assert.equal((await call(`/api/public/articulos/${arId}`)).status, 404);          // sin publicar
+assert.equal((await call(`/api/admin/articulos/${arId}`, { method: 'PATCH', headers: admin, body: { publicado: true } })).status, 200);
+const lista = (await call('/api/public/config')).data.articulos;
+assert.equal(lista.length, 1); assert.equal(lista[0].cuerpo, undefined);
+assert.match((await call(`/api/public/articulos/${arId}`)).data.cuerpo, /Párrafo dos/);
+const largo = 'x'.repeat(20001);
+assert.equal((await call('/api/admin/articulos', { method: 'POST', headers: admin, body: { titulo: 't', cuerpo: largo } })).status, 400);
+
+// Sobre mí
+assert.equal((await call('/api/admin/ajustes', { method: 'PUT', headers: admin, body: { sobreMi: 'Hola, soy María.' } })).status, 200);
+assert.equal((await call('/api/public/config')).data.sobreMi, 'Hola, soy María.');
+assert.equal((await call('/api/admin/ajustes', { method: 'PUT', headers: admin, body: { sobreMi: 'y'.repeat(1501) } })).status, 400);
+assert.equal((await call('/api/admin/recursos', { headers: client })).status, 403);
+
 // Métricas
 const m = (await call('/api/admin/metrics', { headers: admin })).data;
 assert.equal(m.clientes.total, 1); assert.equal(m.clientes.aprobada, 1);
 assert.equal(m.vales.canjeados, 1); assert.equal(m.testimonios.publicados, 1);
 
 // Borrados
-for (const [p, id] of [['eventos', evId], ['testimonios', teId], ['vales', valeId]]) {
+for (const [p, id] of [['eventos', evId], ['testimonios', teId], ['vales', valeId], ['recursos', recId], ['articulos', arId]]) {
   assert.equal((await call(`/api/admin/${p}/${id}`, { method: 'DELETE', headers: admin })).status, 200);
   assert.equal((await call(`/api/admin/${p}/${id}`, { method: 'DELETE', headers: admin })).status, 404);
 }
