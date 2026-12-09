@@ -1,0 +1,50 @@
+LOGO MARÍA C. VISOSO - variante A (anillo de puntos, la letra del logo original)
+==============================================================================
+
+QUÉ USAR
+- Para la web usa SVG siempre que puedas: se ve nítido en cualquier tamaño y pesa poco.
+- PNG y WebP son para sitios o apps que no aceptan SVG. Todos tienen fondo transparente
+  (salvo los de la carpeta png/ que empiezan con avatar-redes-, que llevan fondo sólido).
+- Los archivos @2x son para pantallas retina.
+
+VARIANTES (cada una existe como logo-* y avatar-mv-*)
+- color                 para fondos claros
+- inverso               con su fondo turquesa incluido
+- inverso-transparente  letras claras sin fondo, para poner sobre turquesa u oscuro
+- mono                  una sola tinta oscura (documentos, sellos, impresión en blanco y negro)
+- mono-blanco           una sola tinta blanca, para fotos o fondos oscuros
+
+LOGO O AVATAR
+- logo-*       anillo con el nombre completo y el lema. Úsalo desde unos 220 px de ancho.
+- avatar-mv-*  anillo con el monograma MV. Úsalo para tamaños pequeños, fotos de perfil
+               y el favicon, donde el nombre en script ya no se leería.
+
+HTML RÁPIDO
+  <img src="/logo/logo-color.svg" alt="María C. Visoso" width="320" height="230">
+
+  <picture>   <!-- cambia solo según el modo oscuro del dispositivo -->
+    <source srcset="/logo/logo-inverso-transparente.svg" media="(prefers-color-scheme: dark)">
+    <img src="/logo/logo-color.svg" alt="María C. Visoso" width="320" height="230">
+  </picture>
+
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+COLORES
+- Turquesa profundo  #0A7C8A   (María C., anillo)
+- Turquesa acento    #27BCD0   (puntos, línea fina; solo decorativo, no para texto)
+- Gris               #5F6C73   (Visoso, lema)
+- Fondo inverso      #0A6F7C
+
+FUENTES (licencia SIL Open Font License 1.1, uso libre también en logotipos)
+- Playfair Display (María C.)
+- Pinyon Script (Visoso)
+- Poppins Light (lema)
+En los SVG el texto ya está convertido a trazos: no hace falta instalar ninguna fuente.
+Son las fuentes libres más parecidas a la letra del logo original hecho en Canva.
+
+NOTAS
+- Respetar el espacio libre alrededor del logo, al menos el alto del texto del lema.
+- No estirar ni cambiar los colores del turquesa por el brillante en el texto (contraste bajo).
+- El favicon sale del avatar MV; a 16 px el detalle fino se pierde, es normal.
