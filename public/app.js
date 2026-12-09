@@ -122,8 +122,9 @@
 
 // Animaciones de scroll
 (function () {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !('IntersectionObserver' in window)) return;
+  // Con "reducir movimiento" activo (Windows: Mostrar animaciones = desactivado) las
+  // secciones solo aparecen con un fundido; no hay deslizamientos ni parallax.
+  if (!('IntersectionObserver' in window)) return;
   document.documentElement.classList.add('anim');
 
   const io = new IntersectionObserver((entries) => {
@@ -163,13 +164,14 @@
 // cada píxel de scroll suma o resta grados, con inercia, más una deriva lenta.
 // Los puntos giran sobre su propio círculo, así que nunca salen del límite del sol.
 (function () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const outer = document.getElementById('dots-a');
   const inner = document.getElementById('dots-b');
   const wrap = document.querySelector('.sun-wrap');
   if (!outer || !inner || !wrap) return;
 
-  const DEG_PER_PX = 0.35, DRIFT = 360 / 90;
+  // Como en KOA-home: con movimiento reducido solo gira cuando la persona hace scroll.
+  const DEG_PER_PX = 0.35, DRIFT = reduce ? 0 : 360 / 90;
   let drift = 0, spin = 0, target = 0, lastY = window.scrollY, last = null, raf = 0;
 
   const paint = () => {

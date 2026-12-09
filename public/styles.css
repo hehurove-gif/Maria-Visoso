@@ -149,4 +149,7 @@ footer .credit a { color: #A9CDD1; }
   html { scroll-behavior: auto; }
   .sun-body { animation: none; }
   .btn { transition: none; }
+  /* Las secciones solo aparecen con un fundido */
+  .anim [data-load], .anim [data-reveal], .anim [data-reveal] li { transform: none !important; clip-path: none !important; transition: opacity .6s ease !important; transition-delay: 0s !important; }
+  .book-cover img { transform: none; }
 }
