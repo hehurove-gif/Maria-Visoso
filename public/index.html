@@ -27,10 +27,10 @@
       <span>María C. Visoso</span>
     </a>
     <nav aria-label="Principal">
-      <a href="#empresas">Empresas</a>
-      <a href="#personas">Personas</a>
+      <a href="#sobre-mi">Sobre mí</a>
+      <a href="#recursos">Recursos Gratuitos</a>
+      <a href="/blog/">Blog</a>
       <a href="#libro">Libro</a>
-      <a href="/cuenta/">Mi cuenta</a>
       <a class="nav-cta" href="#agenda">Agendar</a>
     </nav>
   </header>
@@ -43,7 +43,7 @@
         <p class="lead" data-load style="--d:.45s">Acompaño a personas y líderes conscientes a habitar su propósito, cultivar el bienestar y construir entornos más humanos, sanos y sostenibles.</p>
         <div class="cta-row" data-load style="--d:.6s">
           <a class="btn btn-solid" href="#empresas">Soy una organización</a>
-          <a class="btn btn-line" href="#personas">Soy una persona</a>
+          <a class="btn btn-line" href="#personas">Crecimiento personal</a>
         </div>
       </div>
 
@@ -64,6 +64,20 @@
           </g>
           <line x1="0" y1="392" x2="400" y2="392" stroke="#0A7C8A" stroke-width="1.5"/>
         </svg>
+      </div>
+    </section>
+
+    <section class="about" id="sobre-mi" aria-labelledby="h-sobre">
+      <div class="about-mark" data-reveal="cover">
+        <img src="/logo/avatar-mv-color.svg" alt="" width="220" height="220" loading="lazy">
+      </div>
+      <div data-reveal="right">
+        <h2 id="h-sobre">Sobre mí</h2>
+        <div id="sobre-texto">
+          <p>Soy María C. Visoso, mentora, coach, escritora y conferencista internacional.</p>
+          <p>Acompaño a personas y líderes conscientes a habitar su propósito, cultivar el bienestar y construir entornos más humanos, sanos y sostenibles.</p>
+          <p>Mi proceso 1 a 1 se basa en los principios de la psicología positiva. Soy autora de <em>La Incógnita de la Felicidad</em>.</p>
+        </div>
       </div>
     </section>
 
@@ -116,6 +130,18 @@
         <h3>Próximas fechas</h3>
         <ul id="eventos"></ul>
       </div>
+    </section>
+
+    <section class="resources" id="recursos" aria-labelledby="h-recursos">
+      <h2 id="h-recursos" data-reveal="wipe">Recursos Gratuitos</h2>
+      <p>Herramientas para empezar a cuidar tu bienestar hoy, sin costo.</p>
+      <ul id="lista-recursos" class="cards" aria-live="polite"></ul>
+    </section>
+
+    <section class="blog" id="blog" aria-labelledby="h-blog">
+      <h2 id="h-blog" data-reveal="wipe">Blog</h2>
+      <ul id="lista-blog" class="cards" aria-live="polite"></ul>
+      <p><a id="blog-todos" href="/blog/" hidden>Ver todos los artículos</a></p>
     </section>
 
     <section class="book" id="libro" aria-labelledby="h-libro">
@@ -199,6 +225,7 @@
   <footer>
     <img src="/logo/logo-inverso-transparente.svg" alt="María C. Visoso, mentora, coach y conferencista" width="200" height="143">
     <p>© <span id="anio"></span> María C. Visoso</p>
+    <p><a href="/cuenta/">Mi cuenta</a></p>
     <p class="credit"><a href="https://hetor.dev" rel="noopener">Developed by Hetor</a></p>
   </footer>
 

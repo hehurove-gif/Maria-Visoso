@@ -42,6 +42,28 @@
         { k: 'publicado', l: 'Publicar en el sitio (requiere permiso)', type: 'bool' },
       ],
     },
+    recursos: {
+      titulo: 'Recursos gratuitos', nuevo: 'Nuevo recurso',
+      cols: [['titulo', 'Título'], ['enlace', 'Enlace'], ['orden', 'Orden'], ['publicado', 'Publicado', 'bool']],
+      campos: [
+        { k: 'titulo', l: 'Título', req: 1 },
+        { k: 'descripcion', l: 'Descripción corta', area: 1, rows: 3, max: 400 },
+        { k: 'enlace', l: 'Enlace (https://…)', req: 1, type: 'url', ph: 'https://…' },
+        { k: 'orden', l: 'Orden (menor primero)', type: 'number' },
+        { k: 'publicado', l: 'Publicar en el sitio', type: 'bool' },
+      ],
+    },
+    articulos: {
+      titulo: 'Blog', nuevo: 'Nuevo artículo',
+      cols: [['titulo', 'Título'], ['fecha', 'Fecha'], ['publicado', 'Publicado', 'bool']],
+      campos: [
+        { k: 'titulo', l: 'Título', req: 1 },
+        { k: 'fecha', l: 'Fecha a mostrar', ph: '9 de diciembre de 2026' },
+        { k: 'resumen', l: 'Resumen (aparece en las tarjetas)', area: 1, rows: 3, max: 300 },
+        { k: 'cuerpo', l: 'Artículo (deja una línea en blanco entre párrafos)', req: 1, area: 1, rows: 14, max: 20000 },
+        { k: 'publicado', l: 'Publicar en el sitio', type: 'bool' },
+      ],
+    },
     vales: {
       titulo: 'Vales de regalo', nuevo: 'Nuevo vale',
       cols: [['codigo', 'Código'], ['servicio', 'Regalo'], ['comprador', 'Comprador'], ['destinatario', 'Para'], ['canjeado', 'Canjeado', 'bool']],
@@ -53,7 +75,7 @@
       ],
     },
   };
-  const TABS = [['resumen', 'Resumen'], ['users', 'Clientes'], ['eventos', 'Fechas'], ['testimonios', 'Testimonios'], ['vales', 'Vales'], ['ajustes', 'Ajustes']];
+  const TABS = [['resumen', 'Resumen'], ['users', 'Clientes'], ['eventos', 'Fechas'], ['testimonios', 'Testimonios'], ['recursos', 'Recursos'], ['articulos', 'Blog'], ['vales', 'Vales'], ['ajustes', 'Ajustes']];
 
   // ---------- Arranque ----------
   async function boot() {
@@ -166,17 +188,20 @@
       const msg = h('p', { class: 'a-msg', role: 'status' });
       const wa = h('input', { id: 'a-wa', value: s.whatsapp || '', inputmode: 'tel', placeholder: '5255…' });
       const libro = h('input', { id: 'a-libro', value: s.libroUrl || '', placeholder: 'https://…' });
+      const sobre = h('textarea', { id: 'a-sobre', rows: 8, maxlength: 1500, placeholder: 'Si lo dejas vacío, se muestra el texto por defecto.' });
+      sobre.value = s.sobreMi || '';
       const pagos = h('input', { id: 'a-pagos', type: 'checkbox', checked: !!s.pagosActivos });
       main.replaceChildren(h('h2', {}, 'Ajustes del sitio'), h('form', {
         class: 'a-form', onsubmit: async (ev) => {
           ev.preventDefault();
           try {
-            await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, pagosActivos: pagos.checked }) });
+            await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, sobreMi: sobre.value, pagosActivos: pagos.checked }) });
             msg.className = 'a-msg ok'; msg.textContent = 'Guardado. El sitio lo mostrará en menos de un minuto.';
           } catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
         } },
         h('label', { for: 'a-wa' }, 'WhatsApp (con lada de país, solo números)', wa),
         h('label', { for: 'a-libro' }, 'Enlace de Amazon del libro', libro),
+        h('label', { for: 'a-sobre' }, 'Texto de la sección «Sobre mí» (deja una línea en blanco entre párrafos)', sobre),
         h('label', { class: 'radio' }, pagos, 'Pagos en línea activos (déjalo apagado hasta conectar la pasarela)'),
         h('div', { class: 'fila' }, h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar ajustes')), msg));
     },
@@ -201,7 +226,7 @@
           const val = row ? row[c.k] : (c.type === 'bool' ? 0 : '');
           let input;
           if (c.type === 'bool') input = h('input', { id, type: 'checkbox', checked: !!val });
-          else if (c.area) input = h('textarea', { id, rows: 4, maxlength: 1200 }), input.value = val ?? '';
+          else if (c.area) input = h('textarea', { id, rows: c.rows || 4, maxlength: c.max || 1200, required: !!c.req }), input.value = val ?? '';
           else input = h('input', { id, type: c.type || 'text', placeholder: c.ph, value: val ?? '', required: !!c.req });
           input.dataset.k = c.k;
           form.append(h('label', { for: id, class: c.type === 'bool' ? 'radio' : '' }, c.type === 'bool' ? [input, c.l] : [c.l, input]));

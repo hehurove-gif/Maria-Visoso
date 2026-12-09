@@ -153,3 +153,24 @@ footer .credit a { color: #A9CDD1; }
   .anim [data-load], .anim [data-reveal], .anim [data-reveal] li { transform: none !important; clip-path: none !important; transition: opacity .6s ease !important; transition-delay: 0s !important; }
   .book-cover img { transform: none; }
 }
+
+/* Sobre mí, recursos y blog */
+.about { display: grid; grid-template-columns: auto 1fr; gap: clamp(1.5rem, 5vw, 4rem); align-items: center; padding: clamp(3rem, 7vw, 5rem) var(--pad); }
+.about-mark img { display: block; width: clamp(140px, 22vw, 220px); height: auto; }
+.resources, .blog { padding: clamp(2.5rem, 6vw, 4.5rem) var(--pad); }
+.blog { background: var(--mist); }
+.cards { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; }
+.cards li { border-top: 3px solid var(--teal); padding-top: 1rem; }
+.cards li.empty { grid-column: 1 / -1; border: 0; padding: 0; color: var(--gray); }
+.cards h3 { font-size: 1.2rem; margin-bottom: .4em; }
+.cards p { font-size: .95rem; }
+.cards a { font-weight: 400; }
+@media (max-width: 640px) { .about { grid-template-columns: 1fr; } }
+
+/* Menú: cinco enlaces caben en móvil con una segunda fila */
+@media (max-width: 820px) {
+  .top { flex-wrap: wrap; row-gap: .2rem; }
+  .top nav { width: 100%; justify-content: space-between; gap: .4rem; }
+  .top nav a { font-size: .82rem; }
+  .top .nav-cta { padding: .35rem .9rem; }
+}

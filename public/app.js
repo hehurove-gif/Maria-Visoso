@@ -6,7 +6,7 @@
     .catch(() => null)
     .then((remote) => {
       const cfg = Object.assign({}, base);
-      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
+      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios', 'recursos', 'articulos', 'sobreMi'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
       start(cfg);
     });
 
@@ -66,6 +66,53 @@
       ul.appendChild(li);
     });
   }
+
+  // Sobre mí: si Mari lo edita en el panel, reemplaza el texto por defecto
+  if (cfg.sobreMi) {
+    const box = $('#sobre-texto');
+    box.replaceChildren();
+    cfg.sobreMi.split(/\n{2,}/).forEach((t) => {
+      const p = document.createElement('p');
+      p.textContent = t.trim();
+      if (p.textContent) box.appendChild(p);
+    });
+  }
+
+  // Tarjetas: recursos gratuitos y blog
+  const vacio = (ul, texto, linkTexto) => {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.append(texto + ' ');
+    if (linkTexto) {
+      const a = document.createElement('a');
+      a.href = wa('Hola María, quiero enterarme cuando haya ' + linkTexto + '.');
+      a.textContent = 'Avísame por WhatsApp';
+      li.appendChild(a);
+    }
+    ul.appendChild(li);
+  };
+  const tarjeta = (ul, titulo, desc, href, accion, ext) => {
+    const li = document.createElement('li');
+    const h = document.createElement('h3');
+    h.textContent = titulo;
+    li.appendChild(h);
+    if (desc) { const p = document.createElement('p'); p.textContent = desc; li.appendChild(p); }
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = accion;
+    if (ext) { a.target = '_blank'; a.rel = 'noopener'; }
+    li.appendChild(a);
+    ul.appendChild(li);
+  };
+  const recursos = cfg.recursos || [];
+  const ulR = $('#lista-recursos');
+  if (!recursos.length) vacio(ulR, 'Estamos preparando los primeros recursos.', 'nuevos recursos gratuitos');
+  recursos.forEach((x) => tarjeta(ulR, x.titulo, x.descripcion, x.enlace, 'Abrir recurso', true));
+  const articulos = cfg.articulos || [];
+  const ulB = $('#lista-blog');
+  if (!articulos.length) vacio(ulB, 'Pronto publicaremos los primeros artículos.', 'nuevos artículos en el blog');
+  else $('#blog-todos').hidden = false;
+  articulos.slice(0, 3).forEach((x) => tarjeta(ulB, x.titulo, x.resumen, '/blog/?id=' + x.id, 'Leer artículo', false));
 
   // Testimonios (solo si hay)
   const tests = cfg.testimonios || [];
