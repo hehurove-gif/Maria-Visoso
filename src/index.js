@@ -4,6 +4,7 @@ import {
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
 import { texto, entero, enlace } from './validar.js';
+import { fijarCobro, verPago, iniciarPago, webhook, misSolicitudes } from './pagos.js';
 import { adminServicios, adminSolicitudes, serviciosPublicos, crearSolicitud } from './servicios.js';
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -331,7 +332,12 @@ function checkOrigin(request, url) {
 async function handleApi(request, env, url) {
   const { pathname } = url;
   const method = request.method;
+  // Stripe no manda Origin: su webhook se autentica con la firma.
+  if (pathname === '/api/stripe/webhook' && method === 'POST') return webhook(request, env);
   if (method !== 'GET' && method !== 'HEAD') checkOrigin(request, url);
+  const pago = pathname.match(/^\/api\/public\/pago\/([0-9a-f]{48})$/);
+  if (pago && method === 'GET') return verPago(env, pago[1]);
+  if (pago && method === 'POST') return iniciarPago(env, pago[1], url.origin);
 
   if (pathname === '/api/public/config' && method === 'GET') return publicConfig(env);
   const art = pathname.match(/^\/api\/public\/articulos\/(\d+)$/);
@@ -349,6 +355,17 @@ async function handleApi(request, env, url) {
   if (pathname === '/api/auth/google' && method === 'POST') return loginGoogle(request, env);
   if (pathname === '/api/auth/logout' && method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
   if (pathname === '/api/me' && method === 'GET') return json({ user: publicUser(await currentUser(request, env)) });
+
+  const cobro = pathname.match(/^\/api\/admin\/solicitudes\/(\d+)\/cobro$/);
+  if (cobro && method === 'PUT') {
+    await requireAdmin(request, env);
+    return fijarCobro(request, env, Number(cobro[1]));
+  }
+  if (pathname === '/api/mis-solicitudes' && method === 'GET') {
+    const u = await currentUser(request, env);
+    if (!u) throw new HttpError(401, 'Inicia sesión para continuar.');
+    return misSolicitudes(env, u.id);
+  }
 
   const m = pathname.match(/^\/api\/admin\/([a-z]+)(?:\/(\d+))?$/);
   if (m) {

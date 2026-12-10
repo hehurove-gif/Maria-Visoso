@@ -1,4 +1,5 @@
 // Servicios (checklist) y solicitudes.
+import { cerrarSesiones, estadoPago, pagosActivos } from './pagos.js';
 import { revisar, cotizar } from '../public/js/checklist.js';
 import { HttpError, json, readJson } from './http.js';
 import { texto, entero, contacto as limpiarContacto } from './validar.js';
@@ -63,16 +64,30 @@ export async function adminSolicitudes(request, env, id) {
   const method = request.method;
   if (method === 'GET' && !id) {
     const { results } = await env.DB.prepare('SELECT * FROM solicitudes ORDER BY id DESC LIMIT 200').all();
-    return json({ items: results.map((r) => ({ ...r, seleccion: JSON.parse(r.seleccion) })) });
+    const { results: pagos } = await env.DB.prepare('SELECT solicitud_id, estado, centavos, reembolsado FROM pagos').all();
+    const items = results.map((r) => {
+      const suyos = pagos.filter((p) => p.solicitud_id === r.id);
+      return {
+        ...r,
+        seleccion: JSON.parse(r.seleccion),
+        pago: estadoPago(r, suyos),
+        pagoDoble: suyos.filter((p) => p.estado === 'pagado').length > 1,
+      };
+    });
+    return json({ items, pagosActivos: await pagosActivos(env) });
   }
   if (method === 'PATCH' && id) {
     const { estado } = await readJson(request);
     if (!['nueva', 'atendida', 'descartada'].includes(estado)) throw new HttpError(400, 'Estado inválido.');
+    if (estado === 'descartada') await cerrarSesiones(env, id); // el link deja de poder pagarse
     const r = await env.DB.prepare('UPDATE solicitudes SET estado = ? WHERE id = ?').bind(estado, id).run();
     if (!r.meta.changes) throw new HttpError(404, 'No existe esa solicitud.');
     return json({ ok: true });
   }
   if (method === 'DELETE' && id) {
+    if ((await cerrarSesiones(env, id)).cobrado) {
+      throw new HttpError(409, 'No se puede borrar una solicitud con pago: es tu registro del cobro.');
+    }
     const r = await env.DB.prepare('DELETE FROM solicitudes WHERE id = ?').bind(id).run();
     if (!r.meta.changes) throw new HttpError(404, 'No existe esa solicitud.');
     return json({ ok: true });
