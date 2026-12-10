@@ -14,16 +14,13 @@
     {
       "binding": "DB",
       "database_name": "maria-visoso",
-      // Reemplazar con el id real que devuelve `npx wrangler d1 create maria-visoso`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "66c7aaa3-6895-4db6-a0af-1a724e73bb1d",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
     // Client ID de Google (no es secreto). Ver docs/ADMIN.md.
-    "GOOGLE_CLIENT_ID": "",
-    // Correos con acceso al panel, separados por coma. Pendiente: correo de Mari.
-    "ADMIN_EMAILS": ""
+    "GOOGLE_CLIENT_ID": ""
   }
-  // Secreto (no va aquí): npx wrangler secret put SESSION_SECRET
+  // Secretos (no van aquí, se crean en el panel de Cloudflare): SESSION_SECRET y ADMIN_EMAILS
 }

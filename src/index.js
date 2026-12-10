@@ -3,6 +3,7 @@ import {
   cookieValue, COOKIE, adminEmails,
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
+import { adminServicios, adminSolicitudes, serviciosPublicos, crearSolicitud } from './servicios.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -317,15 +318,16 @@ async function loginGoogle(request, env) {
 }
 
 async function publicConfig(env) {
-  const [settings, ev, te, rec, art] = await Promise.all([
+  const [settings, ev, te, rec, art, srv] = await Promise.all([
     readSettings(env),
     env.DB.prepare('SELECT tipo, fecha, lugar, cupo FROM eventos WHERE publicado = 1 ORDER BY orden, id').all(),
     env.DB.prepare('SELECT texto, nombre, contexto FROM testimonios WHERE publicado = 1 AND permiso = 1 ORDER BY id DESC').all(),
     env.DB.prepare('SELECT titulo, descripcion, enlace FROM recursos WHERE publicado = 1 ORDER BY orden, id').all(),
     env.DB.prepare('SELECT id, titulo, resumen, fecha FROM articulos WHERE publicado = 1 ORDER BY id DESC LIMIT 20').all(),
+    env.DB.prepare('SELECT COUNT(*) n FROM servicios WHERE publicado = 1').first(),
   ]);
   return json(
-    { ...settings, eventos: ev.results, testimonios: te.results, recursos: rec.results, articulos: art.results, googleClientId: env.GOOGLE_CLIENT_ID || '' },
+    { ...settings, eventos: ev.results, testimonios: te.results, recursos: rec.results, articulos: art.results, hayServicios: srv.n > 0, googleClientId: env.GOOGLE_CLIENT_ID || '' },
     200,
     { 'Cache-Control': 'public, max-age=30' }
   );
@@ -348,6 +350,12 @@ async function handleApi(request, env, url) {
     if (!row) throw new HttpError(404, 'No encontrado.');
     return json(row, 200, { 'Cache-Control': 'public, max-age=30' });
   }
+  if (pathname === '/api/public/servicios' && method === 'GET') return serviciosPublicos(env);
+  if (pathname === '/api/public/solicitudes' && method === 'POST') {
+    // La sesión es opcional: sin ella la solicitud se guarda igual.
+    const u = env.SESSION_SECRET ? await currentUser(request, env).catch(() => null) : null;
+    return crearSolicitud(request, env, u ? u.id : null);
+  }
   if (pathname === '/api/auth/google' && method === 'POST') return loginGoogle(request, env);
   if (pathname === '/api/auth/logout' && method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
   if (pathname === '/api/me' && method === 'GET') return json({ user: publicUser(await currentUser(request, env)) });
@@ -358,6 +366,8 @@ async function handleApi(request, env, url) {
     const [, name, rawId] = m;
     const id = rawId ? Number(rawId) : null;
     if (name in RESOURCES) return crud(request, env, name, id);
+    if (name === 'servicios') return adminServicios(request, env, id);
+    if (name === 'solicitudes') return adminSolicitudes(request, env, id);
     if (name === 'users') return users(request, env, null, id);
     if (name === 'metrics' && method === 'GET') return metrics(env);
     if (name === 'ajustes' && !id) {
