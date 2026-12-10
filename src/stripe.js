@@ -1,4 +1,6 @@
 // Llamadas mínimas a Stripe (sin SDK) y verificación de la firma del webhook.
+import { HttpError } from './http.js';
+
 const enc = new TextEncoder();
 const API = 'https://api.stripe.com/v1';
 
@@ -21,13 +23,19 @@ export async function stripe(env, ruta, { datos, idempotencia } = {}) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     body = formulario(datos).toString();
   }
-  const r = await fetch(API + ruta, { method: datos ? 'POST' : 'GET', headers, body });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const e = new Error(j.error?.message || `Stripe respondió ${r.status}`);
-    e.status = r.status;
-    throw e;
+  // El detalle queda en los registros del Worker; a la persona solo se le dice qué hacer.
+  const fallo = (detalle, estado) => {
+    console.error('Stripe:', ruta, estado || '', detalle);
+    return Object.assign(new HttpError(502, 'No pudimos conectar con el sistema de pagos. Intenta de nuevo en unos minutos.'), { stripeStatus: estado });
+  };
+  let r;
+  try {
+    r = await fetch(API + ruta, { method: datos ? 'POST' : 'GET', headers, body });
+  } catch (e) {
+    throw fallo(e.message);
   }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw fallo(j.error?.message, r.status);
   return j;
 }
 

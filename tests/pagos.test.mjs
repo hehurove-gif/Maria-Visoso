@@ -128,3 +128,21 @@ test('mis solicitudes: requiere sesión y solo muestra las propias', async () =>
   assert.equal(mias.length, 1);
   assert.equal(mias[0].pago, 'pendiente');
 });
+
+test('si Stripe no responde, se explica sin exponer detalles y no queda un cobro a medias', async () => {
+  const t = await crear({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' });
+  const s = await t.call('/api/admin/servicios', { method: 'POST', como: 'admin', body: SERVICIO });
+  await t.call('/api/public/solicitudes', { method: 'POST', body: SOLICITUD(s.data.id) });
+  await t.call('/api/admin/ajustes', { method: 'PUT', como: 'admin', body: { pagosActivos: true } });
+  const c = await t.call('/api/admin/solicitudes/1/cobro', { method: 'PUT', como: 'admin', body: { monto: 500 } });
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('sin red: sk_test_x'); };
+  try {
+    const r = await t.call('/api/public/pago/' + c.data.token, { method: 'POST' });
+    assert.equal(r.status, 502);
+    assert.doesNotMatch(r.data.error, /sk_test|sin red/);
+    assert.equal(t.db.prepare('SELECT COUNT(*) n FROM pagos').get().n, 0);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

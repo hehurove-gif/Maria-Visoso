@@ -60,7 +60,7 @@ async function conciliar(env, solicitudId) {
       const s = await stripe(env, `/checkout/sessions/${p.stripe_session_id}`);
       await aplicarSesion(env, s);
     } catch (e) {
-      if (e.status === 404) await marcar(env, p.stripe_session_id, 'expirado'); // p. ej. se cambió de llave de prueba a real
+      if (e.stripeStatus === 404) await marcar(env, p.stripe_session_id, 'expirado'); // p. ej. se cambió de llave de prueba a real
       else throw e;
     }
   }
