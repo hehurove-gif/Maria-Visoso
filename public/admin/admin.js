@@ -202,7 +202,7 @@
         h('label', { for: 'a-wa' }, 'WhatsApp (con lada de país, solo números)', wa),
         h('label', { for: 'a-libro' }, 'Enlace de Amazon del libro', libro),
         h('label', { for: 'a-sobre' }, 'Texto de la sección «Sobre mí» (deja una línea en blanco entre párrafos)', sobre),
-        h('label', { class: 'radio' }, pagos, 'Pagos en línea activos (déjalo apagado hasta conectar la pasarela)'),
+        h('label', { class: 'radio' }, pagos, 'Pagos en línea activos (enciéndelo cuando Stripe esté conectado)'),
         h('div', { class: 'fila' }, h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar ajustes')), msg));
     },
   };
@@ -313,24 +313,55 @@
   };
 
   VISTAS.solicitudes = async function (main) {
-    const [C, { items }] = await Promise.all([import('/js/checklist.js'), MV.api('/api/admin/solicitudes')]);
+    const [C, { items, pagosActivos }] = await Promise.all([import('/js/checklist.js'), MV.api('/api/admin/solicitudes')]);
     const msg = h('p', { class: 'a-msg', role: 'status' });
     const hacer = async (ruta, opts) => {
       try { await MV.api('/api/admin/solicitudes/' + ruta, opts); await VISTAS.solicitudes(main); }
       catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
     };
     const estado = (r, nuevo) => hacer(r.id, { method: 'PATCH', body: JSON.stringify({ estado: nuevo }) });
+
+    const PAGO = { pagado: ['si', 'pagado'], procesando: ['pendiente', 'en proceso'], pendiente: ['pendiente', 'por pagar'], reembolsado: ['no', 'reembolsado'], reembolso_parcial: ['no', 'reembolso parcial'] };
+    const cobro = (r) => {
+      const [clase, texto] = PAGO[r.pago] || [];
+      const nodos = [];
+      if (texto) nodos.push(h('div', {}, h('span', { class: 'pill ' + clase }, texto), r.monto_cobrar ? ' ' + C.pesos(r.monto_cobrar) : ''));
+      if (r.pagoDoble) nodos.push(h('div', { class: 'a-msg err' }, 'Hay dos pagos: revisa en Stripe y reembolsa uno.'));
+      if ((r.pago !== 'sin_cobro' && r.pago !== 'pendiente') || r.estado === 'descartada') return nodos;
+
+      const monto = h('input', { type: 'number', min: 10, max: 999999, step: 1, value: r.monto_cobrar || r.total || '', 'aria-label': 'Monto a cobrar en pesos', class: 'a-monto' });
+      const fijar = (valor) => hacer(`${r.id}/cobro`, { method: 'PUT', body: JSON.stringify({ monto: valor }) });
+      nodos.push(h('div', { class: 'a-cobro' }, '$', monto,
+        h('button', { class: 'btn-sm', onclick: () => fijar(Number(monto.value)) }, r.pago === 'pendiente' ? 'Cambiar' : 'Cobrar')));
+      if (r.pago === 'pendiente' && r.token) {
+        const link = `${location.origin}/pagar/?s=${r.token}`;
+        const aviso = `Hola ${r.nombre}, aquí está tu link para pagar «${r.servicio_titulo}»: ${link}`;
+        const tel = /^\d+$/.test(r.contacto) ? (r.contacto.length === 10 ? '52' + r.contacto : r.contacto) : null;
+        nodos.push(h('div', { class: 'a-cobro' },
+          h('button', { class: 'btn-sm', onclick: async () => {
+            try { await navigator.clipboard.writeText(link); msg.className = 'a-msg ok'; msg.textContent = 'Link de pago copiado.'; }
+            catch { prompt('Copia el link de pago:', link); }
+          } }, 'Copiar link'),
+          h('a', { class: 'btn-sm', target: '_blank', rel: 'noopener', href: tel
+            ? `https://wa.me/${tel}?text=${encodeURIComponent(aviso)}`
+            : `mailto:${r.contacto}?subject=${encodeURIComponent('Tu link de pago')}&body=${encodeURIComponent(aviso)}` }, tel ? 'WhatsApp' : 'Correo'),
+          h('button', { class: 'btn-sm peligro', onclick: () => fijar(null) }, 'Quitar cobro')));
+      }
+      return nodos;
+    };
     main.replaceChildren(
       h('div', { class: 'a-toolbar' }, h('h2', {}, 'Solicitudes'), h('span', {}, `${items.filter((r) => r.estado === 'nueva').length} nuevas`)),
       msg,
+      pagosActivos ? '' : h('p', { class: 'a-bar-empty' }, 'El pago en línea está apagado: el link se puede enviar, pero no dejará pagar hasta conectar Stripe y activarlo en Ajustes.'),
       items.length ? h('div', { class: 'a-table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {}, ['Persona', 'Pidió', 'Total', 'Estado', ''].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['Persona', 'Pidió', 'Total', 'Cobro', 'Estado', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, items.map((r) => h('tr', {},
           h('td', {}, h('strong', {}, r.nombre), h('br'), r.contacto, h('br'), fecha(r.created_at)),
           h('td', {}, h('strong', {}, r.servicio_titulo),
             r.seleccion.map((s) => h('div', {}, `${s.grupo}: ${s.opciones.join(', ')}`)),
             r.notas ? h('div', {}, h('em', {}, r.notas)) : ''),
           h('td', {}, C.pesos(r.total)),
+          h('td', {}, cobro(r)),
           h('td', {}, h('span', { class: 'pill ' + (r.estado === 'nueva' ? 'pendiente' : r.estado === 'atendida' ? 'si' : 'no') }, r.estado)),
           h('td', { class: 'acciones' },
             r.estado !== 'atendida' && h('button', { class: 'btn-sm', onclick: () => estado(r, 'atendida') }, 'Atendida'), ' ',
