@@ -6,7 +6,7 @@
     .catch(() => null)
     .then((remote) => {
       const cfg = Object.assign({}, base);
-      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios', 'recursos', 'articulos', 'sobreMi'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
+      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios', 'recursos', 'articulos', 'sobreMi', 'hayServicios'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
       start(cfg);
     });
 
@@ -37,6 +37,9 @@
 
   const wa = (texto) =>
     'https://wa.me/' + cfg.whatsapp + '?text=' + encodeURIComponent(texto);
+
+  // El acceso a "Arma tu servicio" aparece cuando hay al menos uno publicado
+  if (cfg.hayServicios) document.querySelectorAll('.ver-servicios').forEach((a) => { a.hidden = false; });
 
   // Libro
   $('#libro-link').href = cfg.libroUrl || '#';

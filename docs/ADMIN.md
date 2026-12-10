@@ -16,6 +16,12 @@
 - **Blog:** artículos en texto plano (párrafos separados por una línea en blanco). Sin artículos publicados se muestra un aviso.
 - Lo publicado puede tardar hasta 30 segundos en verse en el sitio (caché breve).
 
+**Servicios y solicitudes**
+- *Servicios*: cada uno es una checklist (tipo de reunión, modalidad, horario, extras o los grupos que quieras). Puede ser **personalizable** o **paquete fijo**. Se puede pegar completa, ver la vista previa y duplicar.
+- Formato: `# Grupo (uno|varios, obligatorio)`, `- opción`, `* opción marcada`, `+150` suma pesos, `+100%` suma ese porcentaje del costo base.
+- Sin costo base el servicio sale "a cotizar". Si el precio depende de combinar dos opciones (por ejemplo, presencial cuesta distinto en 1 a 1 que en equipo), crea un servicio para cada caso.
+- *Solicitudes*: lo que envían desde `/servicios/` (no requiere cuenta; máximo 3 por contacto por hora). No aparta horario ni cobra.
+
 **Reglas importantes**
 - Un testimonio solo se publica si está marcado "la persona dio su permiso" (la base de datos lo impone).
 - Las cuentas admin salen de la variable `ADMIN_EMAILS`. Quitar un correo de la lista revoca el acceso en la siguiente solicitud.
@@ -37,16 +43,11 @@
 6. Copia el **Client ID** (termina en `.apps.googleusercontent.com`).
 
 ### 2. Base de datos y configuración
-```bash
-npm install
-npx wrangler d1 create maria-visoso          # copia el database_id en wrangler.jsonc
-npm run db:remote                            # aplica migrations/0001_init.sql
-```
-En `wrangler.jsonc` rellena `GOOGLE_CLIENT_ID` y `ADMIN_EMAILS` (correos de Google de Mari y de quien administre, separados por coma). Luego crea el secreto de sesión:
-```bash
-openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
-npm run deploy
-```
+La base D1 `maria-visoso` ya existe y tiene aplicadas las migraciones 0001 a 0003. Falta:
+1. `GOOGLE_CLIENT_ID` en `wrangler.jsonc`.
+2. En Cloudflare, en el Worker, *Settings → Variables and Secrets*, dos secretos: `SESSION_SECRET` (32 caracteres o más) y `ADMIN_EMAILS` (correos separados por coma).
+
+Cuando haya una migración nueva, ejecuta `npm run db:remote` antes de desplegar.
 
 ### 3. Probar en local
 ```bash
