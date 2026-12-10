@@ -195,3 +195,4 @@ footer .credit a { color: #A9CDD1; }
 .sv .opciones button[aria-pressed="true"] { border: 2px solid var(--teal); background: var(--mist); }
 .sv .publicos { display: flex; gap: .6rem; flex-wrap: wrap; }
 .sv .trampa { position: absolute; left: -999px; }
+.sv #vista, .sv .sv-detalle { display: grid; gap: 1.5rem; }
