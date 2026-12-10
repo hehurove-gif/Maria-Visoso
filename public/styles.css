@@ -181,3 +181,17 @@ footer .credit a { color: #A9CDD1; }
   .top .nav-cta { padding: .3rem .6rem; }
 }
 @media (max-width: 340px) { .top nav a { font-size: .64rem; } .top .nav-cta { padding: .25rem .5rem; } }
+
+/* Armador de servicios (checklist) */
+.armador { display: grid; gap: 1rem; }
+.armador fieldset { display: grid; gap: .45rem; }
+.armador legend { font-weight: 500; color: var(--teal-deep); }
+.armador ul { margin: 0; padding-left: 1.2rem; }
+.armador .radio input { flex: none; }
+.armador-total { margin: 0; font: 500 1.3rem var(--serif); color: var(--teal-deep); }
+.sv { max-width: 900px; margin: 0 auto; padding: 2.5rem var(--pad) 5rem; display: grid; gap: 1.5rem; }
+.sv .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.sv .opciones button { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.sv .opciones button[aria-pressed="true"] { border: 2px solid var(--teal); background: var(--mist); }
+.sv .publicos { display: flex; gap: .6rem; flex-wrap: wrap; }
+.sv .trampa { position: absolute; left: -999px; }

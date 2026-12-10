@@ -75,7 +75,7 @@
       ],
     },
   };
-  const TABS = [['resumen', 'Resumen'], ['users', 'Clientes'], ['eventos', 'Fechas'], ['testimonios', 'Testimonios'], ['recursos', 'Recursos'], ['articulos', 'Blog'], ['vales', 'Vales'], ['ajustes', 'Ajustes']];
+  const TABS = [['resumen', 'Resumen'], ['users', 'Clientes'], ['servicios', 'Servicios'], ['solicitudes', 'Solicitudes'], ['eventos', 'Fechas'], ['testimonios', 'Testimonios'], ['recursos', 'Recursos'], ['articulos', 'Blog'], ['vales', 'Vales'], ['ajustes', 'Ajustes']];
 
   // ---------- Arranque ----------
   async function boot() {
@@ -205,6 +205,138 @@
         h('label', { class: 'radio' }, pagos, 'Pagos en línea activos (déjalo apagado hasta conectar la pasarela)'),
         h('div', { class: 'fila' }, h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar ajustes')), msg));
     },
+  };
+
+  // ---------- Servicios (checklist) y solicitudes ----------
+  const PLANTILLA = `# Tipo de reunión (uno, obligatorio)
+* 1 a 1
+- En equipo
+# Modalidad (uno, obligatorio)
+* En línea
+- Presencial
+# Horario preferido (uno, obligatorio)
+- Entre semana por la mañana
+- Entre semana por la tarde
+- Fin de semana
+# Extras (varios)
+- Ejemplar firmado del libro`;
+
+  VISTAS.servicios = async function (main) {
+    const [C, { armador }, { items }] = await Promise.all([
+      import('/js/checklist.js'), import('/js/armador.js'), MV.api('/api/admin/servicios'),
+    ]);
+    const msg = h('p', { class: 'a-msg', role: 'status' });
+    const form = h('form', { class: 'a-form', hidden: true });
+    const error = (e) => { msg.className = 'a-msg err'; msg.textContent = e.message; };
+
+    // editando = id del servicio que se reemplaza, o null para crear uno nuevo.
+    const abrir = (row, editando) => {
+      const v = row || { publico: 'personas', personalizable: 1, orden: 0 };
+      const titulo = h('input', { id: 's-titulo', value: v.titulo || '', required: true, maxlength: 120 });
+      const desc = h('textarea', { id: 's-desc', rows: 3, maxlength: 600 });
+      desc.value = v.descripcion || '';
+      const publico = h('select', { id: 's-publico' },
+        [['personas', 'Personas'], ['organizaciones', 'Organizaciones'], ['ambos', 'Ambos']].map(([k, l]) => h('option', { value: k }, l)));
+      publico.value = v.publico;
+      const precio = h('input', { id: 's-precio', type: 'number', min: 0, step: 1, value: v.precio_base ?? '', placeholder: 'Vacío = a cotizar' });
+      const perso = h('input', { id: 's-perso', type: 'checkbox', checked: !!v.personalizable });
+      const lista = h('textarea', { id: 's-lista', rows: 16, spellcheck: 'false' });
+      lista.value = row ? C.aTexto(row.grupos) : PLANTILLA;
+      const orden = h('input', { id: 's-orden', type: 'number', min: 0, value: v.orden });
+      const pub = h('input', { id: 's-pub', type: 'checkbox', checked: !!v.publicado });
+      const vista = h('div', { class: 'card' });
+      const datos = () => ({
+        titulo: titulo.value, descripcion: desc.value, publico: publico.value,
+        precio_base: precio.value === '' ? null : Number(precio.value),
+        personalizable: perso.checked, grupos: C.parsear(lista.value), orden: Number(orden.value || 0), publicado: pub.checked,
+      });
+      const previa = () => {
+        try {
+          const d = datos();
+          const mal = C.revisar(d.grupos, d.personalizable);
+          if (mal) throw new Error(mal);
+          vista.replaceChildren(h('h3', {}, d.titulo || 'Vista previa'), armador(d).node);
+        } catch (e) { vista.replaceChildren(h('p', { class: 'a-msg err' }, e.message)); }
+      };
+      form.oninput = previa;
+      form.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+          await MV.api('/api/admin/servicios' + (editando ? '/' + editando : ''), { method: editando ? 'PUT' : 'POST', body: JSON.stringify(datos()) });
+          await VISTAS.servicios(main);
+          const aviso = main.querySelector('.a-msg');
+          aviso.className = 'a-msg ok';
+          aviso.textContent = pub.checked ? 'Guardado y publicado.' : 'Guardado como borrador (no se ve en el sitio).';
+        } catch (e) { error(e); }
+      };
+      const campo = (l, input) => h('label', { for: input.id }, l, input);
+      const marca = (l, input) => h('label', { for: input.id, class: 'radio' }, input, l);
+      form.replaceChildren(
+        h('h3', {}, editando ? 'Editar servicio' : 'Nuevo servicio'),
+        campo('Nombre del servicio o paquete', titulo),
+        campo('Descripción', desc),
+        campo('Para quién', publico),
+        campo('Costo base en pesos', precio),
+        marca('Personalizable (si lo apagas es un paquete fijo con lo marcado con *)', perso),
+        campo('Checklist completa (puedes pegarla de una vez)', lista),
+        h('p', { class: 'a-bar-empty' }, '# grupo (uno | varios, obligatorio) · - opción · * opción marcada · +150 suma pesos · +100% suma ese porcentaje del costo base'),
+        vista,
+        campo('Orden (menor primero)', orden),
+        marca('Publicar en el sitio', pub),
+        h('div', { class: 'fila' },
+          h('button', { class: 'btn btn-solid', type: 'submit' }, 'Guardar'),
+          h('button', { class: 'btn btn-line', type: 'button', onclick: () => { form.hidden = true; } }, 'Cancelar')));
+      form.hidden = false;
+      previa();
+      titulo.focus();
+    };
+
+    const borrar = async (row) => {
+      if (!confirm(`¿Eliminar "${row.titulo}"? Las solicitudes ya recibidas se conservan.`)) return;
+      try { await MV.api('/api/admin/servicios/' + row.id, { method: 'DELETE' }); await VISTAS.servicios(main); }
+      catch (e) { error(e); }
+    };
+
+    main.replaceChildren(
+      h('div', { class: 'a-toolbar' }, h('h2', {}, 'Servicios'), h('button', { class: 'btn btn-solid', onclick: () => abrir(null, null) }, 'Nuevo servicio')),
+      msg, form,
+      items.length ? h('div', { class: 'a-table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Servicio', 'Costo base', 'Tipo', 'Publicado', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, items.map((row) => h('tr', {},
+          h('td', {}, row.titulo), h('td', {}, C.pesos(row.precio_base)),
+          h('td', {}, row.personalizable ? 'Personalizable' : 'Paquete fijo'), h('td', {}, si(row.publicado)),
+          h('td', { class: 'acciones' },
+            h('button', { class: 'btn-sm', onclick: () => abrir(row, row.id) }, 'Editar'), ' ',
+            h('button', { class: 'btn-sm', onclick: () => abrir({ ...row, titulo: row.titulo + ' (copia)', publicado: 0 }, null) }, 'Duplicar'), ' ',
+            h('button', { class: 'btn-sm peligro', onclick: () => borrar(row) }, 'Eliminar'))))))
+      ) : h('p', {}, 'Aún no hay servicios. Crea el primero: la checklist ya viene prellenada como plantilla.'));
+  };
+
+  VISTAS.solicitudes = async function (main) {
+    const [C, { items }] = await Promise.all([import('/js/checklist.js'), MV.api('/api/admin/solicitudes')]);
+    const msg = h('p', { class: 'a-msg', role: 'status' });
+    const hacer = async (ruta, opts) => {
+      try { await MV.api('/api/admin/solicitudes/' + ruta, opts); await VISTAS.solicitudes(main); }
+      catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+    };
+    const estado = (r, nuevo) => hacer(r.id, { method: 'PATCH', body: JSON.stringify({ estado: nuevo }) });
+    main.replaceChildren(
+      h('div', { class: 'a-toolbar' }, h('h2', {}, 'Solicitudes'), h('span', {}, `${items.filter((r) => r.estado === 'nueva').length} nuevas`)),
+      msg,
+      items.length ? h('div', { class: 'a-table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Persona', 'Pidió', 'Total', 'Estado', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, items.map((r) => h('tr', {},
+          h('td', {}, h('strong', {}, r.nombre), h('br'), r.contacto, h('br'), fecha(r.created_at)),
+          h('td', {}, h('strong', {}, r.servicio_titulo),
+            r.seleccion.map((s) => h('div', {}, `${s.grupo}: ${s.opciones.join(', ')}`)),
+            r.notas ? h('div', {}, h('em', {}, r.notas)) : ''),
+          h('td', {}, C.pesos(r.total)),
+          h('td', {}, h('span', { class: 'pill ' + (r.estado === 'nueva' ? 'pendiente' : r.estado === 'atendida' ? 'si' : 'no') }, r.estado)),
+          h('td', { class: 'acciones' },
+            r.estado !== 'atendida' && h('button', { class: 'btn-sm', onclick: () => estado(r, 'atendida') }, 'Atendida'), ' ',
+            r.estado !== 'descartada' && h('button', { class: 'btn-sm', onclick: () => estado(r, 'descartada') }, 'Descartar'), ' ',
+            h('button', { class: 'btn-sm peligro', onclick: () => confirm('¿Eliminar esta solicitud?') && hacer(r.id, { method: 'DELETE' }) }, 'Eliminar'))))))
+      ) : h('p', {}, 'Todavía no llegan solicitudes.'));
   };
 
   // CRUD genérico para fechas, testimonios y vales
