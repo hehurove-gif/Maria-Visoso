@@ -33,6 +33,8 @@ export function parsear(texto) {
       const n = Number(m[1].replace(/,/g, ''));
       if (m[2]) porcentaje = n; else precio = n;
       nombre = nombre.slice(0, m.index).trim();
+    } else if (/\s\+\s*\$?\s*\d+([.,]\d+)*\s*(%|pesos|mxn)?\s*(mxn)?$/i.test(nombre)) {
+      falla('no entendí el precio. Escríbelo en pesos enteros, como +150 o +100%.');
     }
     if (!nombre) falla('a la opción le falta el nombre.');
     grupos[grupos.length - 1].opciones.push({ nombre, precio, porcentaje, marcada: l[0] === '*' });

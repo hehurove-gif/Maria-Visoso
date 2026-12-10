@@ -1,25 +1,13 @@
 // Servicios (checklist) y solicitudes.
 import { revisar, cotizar } from '../public/js/checklist.js';
 import { HttpError, json, readJson } from './http.js';
+import { texto, entero, contacto as limpiarContacto } from './validar.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const MAX_POR_CONTACTO = 3;   // solicitudes por hora
 const MAX_TOTAL = 60;         // tope global por hora contra envíos automáticos
 
 const abrir = (r) => ({ ...r, grupos: JSON.parse(r.grupos) });
-
-function texto(v, nombre, max, req) {
-  const s = String(v ?? '').trim();
-  if (req && !s) throw new HttpError(400, `Falta ${nombre}.`);
-  if (s.length > max) throw new HttpError(400, `${nombre}: máximo ${max} caracteres.`);
-  return s || null;
-}
-
-function entero(v, nombre, max) {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > max) throw new HttpError(400, `${nombre} debe ser un número entero entre 0 y ${max}.`);
-  return n;
-}
 
 function limpiar(b) {
   const personalizable = b.personalizable ? 1 : 0;
@@ -103,7 +91,7 @@ export async function crearSolicitud(request, env, userId) {
   const b = await readJson(request);
   if (b.web) return json({ ok: true }, 201); // campo trampa: solo lo llenan los robots
   const nombre = texto(b.nombre, 'tu nombre', 120, true);
-  const contacto = texto(b.contacto, 'tu WhatsApp o correo', 120, true);
+  const contacto = limpiarContacto(b.contacto);
   const notas = texto(b.notas, 'Las notas', 1000);
   const row = await env.DB.prepare('SELECT * FROM servicios WHERE id = ? AND publicado = 1').bind(Number(b.servicioId) || 0).first();
   if (!row) throw new HttpError(404, 'Ese servicio ya no está disponible.');

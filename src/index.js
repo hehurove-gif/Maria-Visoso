@@ -3,6 +3,7 @@ import {
   cookieValue, COOKIE, adminEmails,
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
+import { texto, entero, enlace } from './validar.js';
 import { adminServicios, adminSolicitudes, serviciosPublicos, crearSolicitud } from './servicios.js';
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -74,19 +75,12 @@ function clean(body, fields, creating) {
     if (def.t === 'bool') {
       out[name] = v === true || v === 1 || v === '1' ? 1 : 0;
     } else if (def.t === 'int') {
-      const n = Number(v);
-      if (!Number.isInteger(n) || Math.abs(n) > 100000) throw new HttpError(400, `"${name}" debe ser un número entero.`);
-      out[name] = n;
+      out[name] = entero(v, `"${name}"`, 100000, -100000);
     } else if (def.t === 'url') {
-      v = v === null ? '' : String(v).trim();
-      if (!v && !def.req) { out[name] = null; continue; }
-      if (v.length > def.max || !/^https:\/\//i.test(v)) throw new HttpError(400, `"${name}" debe ser un enlace que empiece con https://`);
-      out[name] = v;
+      if ((v === null || v === '') && !def.req) { out[name] = null; continue; }
+      out[name] = enlace(v, `"${name}"`, def.max);
     } else {
-      v = v === null ? '' : String(v).trim();
-      if (def.req && !v) throw new HttpError(400, `El campo "${name}" no puede estar vacío.`);
-      if (v.length > def.max) throw new HttpError(400, `"${name}" admite máximo ${def.max} caracteres.`);
-      out[name] = v === '' && !def.req ? null : v;
+      out[name] = texto(v, `El campo "${name}"`, def.max, def.req);
     }
   }
   return out;
@@ -170,11 +164,7 @@ const SETTINGS = {
     if (d.length < 8 || d.length > 15) throw new HttpError(400, 'El WhatsApp debe tener entre 8 y 15 dígitos, con lada de país.');
     return d;
   },
-  libroUrl: (v) => {
-    const s = String(v).trim();
-    if (s.length > 300 || !/^https:\/\//i.test(s)) throw new HttpError(400, 'El enlace del libro debe empezar con https://');
-    return s;
-  },
+  libroUrl: (v) => enlace(v, 'El enlace del libro', 300),
   sobreMi: (v) => {
     const s = String(v ?? '').trim();
     if (s.length > 1500) throw new HttpError(400, 'El texto "Sobre mí" admite máximo 1500 caracteres.');
@@ -365,7 +355,7 @@ async function handleApi(request, env, url) {
     await requireAdmin(request, env);
     const [, name, rawId] = m;
     const id = rawId ? Number(rawId) : null;
-    if (name in RESOURCES) return crud(request, env, name, id);
+    if (Object.hasOwn(RESOURCES, name)) return crud(request, env, name, id);
     if (name === 'servicios') return adminServicios(request, env, id);
     if (name === 'solicitudes') return adminSolicitudes(request, env, id);
     if (name === 'users') return users(request, env, null, id);
