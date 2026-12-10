@@ -188,6 +188,10 @@ footer .credit a { color: #A9CDD1; }
 .pagar #vista { display: grid; gap: 1rem; justify-items: center; }
 .pagar h1 { font-size: 1.8rem; }
 
+/* Sesión opcional en servicios */
+.sv-sesion { display: grid; gap: .5rem; justify-items: start; }
+.sv-sesion p { margin: 0; }
+
 /* Armador de servicios (checklist) */
 .armador { display: grid; gap: 1rem; }
 .armador fieldset { display: grid; gap: .45rem; }

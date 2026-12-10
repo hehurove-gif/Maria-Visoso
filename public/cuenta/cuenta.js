@@ -13,6 +13,29 @@
   };
   const ETIQUETAS = { pendiente: 'En revisión', aprobada: 'Aprobada', rechazada: 'No aprobada' };
 
+  const pesos = (n) => '$' + Number(n).toLocaleString('es-MX') + ' MXN';
+  const PAGOS = {
+    pendiente: 'Por pagar', procesando: 'Pago en proceso', pagado: 'Pagado',
+    reembolsado: 'Reembolsado', reembolso_parcial: 'Reembolso parcial',
+  };
+
+  async function pintarSolicitudes(caja) {
+    let items;
+    try { ({ items } = await MV.api('/api/mis-solicitudes')); } catch (e) { caja.replaceChildren(el('p', { class: 'error' }, e.message)); return; }
+    if (!items.length) {
+      caja.replaceChildren(el('p', {}, 'Aún no tienes solicitudes. '), el('a', { href: '/servicios/' }, 'Ver servicios'));
+      return;
+    }
+    caja.replaceChildren(el('ul', { class: 'solicitudes' }, ...items.map((s) => {
+      const estado = PAGOS[s.pago] || (s.estado === 'descartada' ? 'Cancelada' : 'María confirmará el monto');
+      const li = el('li', {},
+        el('strong', {}, s.servicio),
+        el('span', {}, new Date(s.fecha * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' }) + ' · ' + estado + (s.monto && PAGOS[s.pago] ? ' · ' + pesos(s.monto) : '')));
+      if (s.token) li.append(el('a', { class: s.pago === 'pendiente' ? 'btn btn-solid' : 'btn btn-line', href: '/pagar/?s=' + s.token }, s.pago === 'pendiente' ? 'Pagar' : 'Ver pago'));
+      return li;
+    })));
+  }
+
   function pintarUsuario(u) {
     vista.replaceChildren();
     if (u.foto) vista.append(el('img', { class: 'avatar', src: u.foto, alt: '', referrerpolicy: 'no-referrer' }));
@@ -23,11 +46,14 @@
     const salir = el('button', { class: 'linklike', type: 'button' }, 'Cerrar sesión');
     salir.addEventListener('click', async () => { await MV.logout(); pintarLogin(); });
     vista.append(salir);
+    const caja = el('div', {}, el('p', {}, 'Cargando…'));
+    vista.append(el('h2', {}, 'Mis solicitudes'), caja);
+    pintarSolicitudes(caja);
   }
 
   function pintarLogin(error) {
     vista.replaceChildren(
-      el('p', {}, 'Inicia sesión con Google para registrarte. María validará tu cuenta.'),
+      el('p', {}, 'Entra o crea tu cuenta con Google para ver tus solicitudes. María validará tu registro.'),
       el('div', { id: 'gbtn' }),
       el('p', { class: 'error', role: 'alert' }, error ? error.message : '')
     );

@@ -135,7 +135,7 @@
 
   // Nota de pago según el estado de la integración
   $('#nota-pago').textContent = cfg.pagosActivos
-    ? 'Al enviar tu solicitud recibirás el enlace para pagar y confirmar tu lugar.'
+    ? 'Cuando María confirme tu solicitud recibirás tu link para pagar y apartar tu lugar.'
     : 'Por ahora envías tu solicitud por WhatsApp y te comparto el enlace de pago para confirmar tu lugar.';
 
   // Botones que preseleccionan el servicio

@@ -22,5 +22,5 @@
     // Client ID de Google (no es secreto). Ver docs/ADMIN.md.
     "GOOGLE_CLIENT_ID": ""
   }
-  // Secretos (no van aquí, se crean en el panel de Cloudflare): SESSION_SECRET y ADMIN_EMAILS
+  // Secretos (no van aquí, se crean en el panel de Cloudflare): SESSION_SECRET, ADMIN_EMAILS, STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET
 }

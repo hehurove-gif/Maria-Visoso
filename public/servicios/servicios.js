@@ -8,11 +8,38 @@ const el = (tag, props, ...hijos) => {
   n.append(...hijos.filter((h) => h != null));
   return n;
 };
+const sesion = document.getElementById('sesion');
+let usuario = null;
+
+// La cuenta es opcional: sirve para ver después las solicitudes y pagarlas desde "Mi cuenta".
+const rellenar = (form) => {
+  if (!usuario || !form) return;
+  if (!form.elements.nombre.value) form.elements.nombre.value = usuario.nombre || '';
+  if (!form.elements.contacto.value) form.elements.contacto.value = usuario.email;
+};
+function conSesion(u) {
+  usuario = u;
+  sesion.replaceChildren(el('p', {}, `Entraste como ${u.email}. Lo que envíes aparecerá en `, el('a', { href: '/cuenta/', textContent: 'Mi cuenta' }), '.'));
+  sesion.hidden = false;
+  rellenar(vista.querySelector('form'));
+}
+async function iniciarSesion(cfg) {
+  const u = await MV.me().catch(() => null);
+  if (u) return conSesion(u);
+  if (!cfg.googleClientId) return; // sin Client ID no se ofrece un botón que no funciona
+  const boton = el('div');
+  const error = el('p', { className: 'error' });
+  sesion.replaceChildren(el('p', { textContent: 'Opcional: entra con Google para guardar tus solicitudes y pagarlas desde tu cuenta.' }), boton, error);
+  sesion.hidden = false;
+  MV.googleButton(boton, conSesion, (e) => { error.textContent = e.message; });
+}
+
 const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(); return r.json(); };
 
 async function inicio() {
   const [{ items }, cfg] = await Promise.all([get('/api/public/servicios'), get('/api/public/config')]);
   const whatsapp = cfg.whatsapp || (window.MV_CONFIG || {}).whatsapp;
+  iniciarSesion(cfg);
   if (!items.length) {
     vista.replaceChildren(el('p', {}, 'Estamos preparando los servicios. '),
       el('a', { href: `https://wa.me/${whatsapp}`, textContent: 'Escríbenos por WhatsApp' }));
@@ -26,6 +53,7 @@ async function inicio() {
   const elegir = (s, boton) => {
     lista.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === boton)));
     detalle.replaceChildren(formulario(s, whatsapp));
+    rellenar(detalle.querySelector('form'));
     detalle.scrollIntoView({ block: 'nearest' });
   };
   const filtrar = (publico) => {
@@ -96,7 +124,8 @@ function formulario(servicio, whatsapp) {
       ].filter(Boolean).join('\n');
       form.replaceChildren(
         el('h3', { textContent: 'Recibimos tu solicitud' }),
-        el('p', { textContent: 'Te contactaremos para confirmar horario y pago.' }),
+        el('p', { textContent: 'Te contactaremos para confirmar el horario y te enviaremos tu link de pago.' }),
+        usuario ? el('a', { href: '/cuenta/', textContent: 'Ver mis solicitudes' }) : null,
         el('a', { className: 'btn btn-solid', target: '_blank', rel: 'noopener', textContent: 'Enviarla también por WhatsApp', href: `https://wa.me/${whatsapp}?text=${encodeURIComponent(mensaje)}` }));
     } catch (e) {
       error.textContent = e.message;
