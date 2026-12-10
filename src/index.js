@@ -188,6 +188,11 @@ async function saveSettings(request, env) {
   const stmts = [];
   for (const [k, fn] of Object.entries(SETTINGS)) {
     if (body[k] === undefined) continue;
+    // Dejar vacío el WhatsApp o el enlace del libro regresa al valor por defecto del sitio.
+    if ((k === 'whatsapp' || k === 'libroUrl') && String(body[k] ?? '').trim() === '') {
+      stmts.push(env.DB.prepare('DELETE FROM ajustes WHERE clave = ?').bind(k));
+      continue;
+    }
     stmts.push(
       env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')
         .bind(k, fn(body[k]))

@@ -34,7 +34,7 @@ const MENSAJES = {
 async function pintar(intentos) {
   const p = await api('GET');
   const partes = [el('p', {}, el('strong', { textContent: p.servicio }))];
-  if (p.monto && p.estado !== 'sin_cobro') partes.push(el('p', { className: 'armador-total', textContent: pesos(p.monto) + ' MXN' }));
+  if (p.monto && p.estado !== 'sin_cobro') partes.push(el('p', { className: 'armador-total', textContent: pesos(p.monto) }));
 
   if (p.estado === 'pendiente' && regreso && intentos > 0) {
     // Stripe ya devolvió a la persona; la confirmación puede tardar unos segundos.

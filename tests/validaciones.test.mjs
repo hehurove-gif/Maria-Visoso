@@ -57,3 +57,15 @@ test('accesos: sin sesión, cliente y origen ajeno', async () => {
   const r = await t.call('/api/admin/servicios', { method: 'POST', como: 'admin', body: SERVICIO, headers: { Origin: 'https://otro.test' } });
   assert.equal(r.status, 403);
 });
+
+test('Ajustes: se puede guardar con WhatsApp y enlace vacíos (p. ej. solo para activar pagos)', async () => {
+  const { call } = await crear();
+  const guardar = (body) => call('/api/admin/ajustes', { method: 'PUT', como: 'admin', body });
+  const leer = async () => (await call('/api/admin/ajustes', { como: 'admin' })).data;
+  assert.equal((await guardar({ whatsapp: '', libroUrl: '', sobreMi: '', pagosActivos: true })).status, 200);
+  assert.equal((await leer()).pagosActivos, true);
+  await guardar({ whatsapp: '5255 0000 0000' });
+  assert.equal((await leer()).whatsapp, '525500000000');
+  await guardar({ whatsapp: '' });
+  assert.equal((await leer()).whatsapp, undefined);
+});
