@@ -23,7 +23,8 @@ export function enlace(v, nombre, max) {
   return s;
 }
 
-export const esCorreo = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+// Sin %, ?, & ni comas: el correo termina en un enlace mailto: del panel.
+export const esCorreo = (s) => /^[\p{L}\p{N}._+'-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}$/u.test(s);
 
 /** Correo en minúsculas o teléfono solo con dígitos, para que el límite por hora no se evada. */
 export function contacto(v) {

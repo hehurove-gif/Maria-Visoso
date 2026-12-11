@@ -78,26 +78,29 @@ async function hmacKey(secret) {
   return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-export async function createSession(secret, uid, now = Date.now()) {
-  const body = b64u.enc(enc.encode(JSON.stringify({ uid, exp: Math.floor(now / 1000) + SESSION_SECONDS })));
+export async function createSession(secret, uid, now = Date.now(), v = 0) {
+  const body = b64u.enc(enc.encode(JSON.stringify({ uid, v, exp: Math.floor(now / 1000) + SESSION_SECONDS })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body));
   return `${body}.${b64u.enc(sig)}`;
 }
 
-/** Devuelve el id de usuario o null. */
-export async function readSession(secret, token, now = Date.now()) {
+/** Devuelve { uid, v } o null. */
+export async function readSessionData(secret, token, now = Date.now()) {
   if (!secret || !token) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
   try {
     const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64u.dec(sig), enc.encode(body));
     if (!ok) return null;
-    const { uid, exp } = JSON.parse(dec.decode(b64u.dec(body)));
-    return Number.isInteger(uid) && exp > Math.floor(now / 1000) ? uid : null;
+    const { uid, v = 0, exp } = JSON.parse(dec.decode(b64u.dec(body)));
+    return Number.isInteger(uid) && exp > Math.floor(now / 1000) ? { uid, v } : null;
   } catch {
     return null;
   }
 }
+
+/** Devuelve el id de usuario o null. */
+export const readSession = async (secret, token, now) => (await readSessionData(secret, token, now))?.uid ?? null;
 
 export const sessionCookie = (token) =>
   `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_SECONDS}`;

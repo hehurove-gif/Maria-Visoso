@@ -344,7 +344,7 @@
           } }, 'Copiar link'),
           h('a', { class: 'btn-sm', target: '_blank', rel: 'noopener', href: tel
             ? `https://wa.me/${tel}?text=${encodeURIComponent(aviso)}`
-            : `mailto:${r.contacto}?subject=${encodeURIComponent('Tu link de pago')}&body=${encodeURIComponent(aviso)}` }, tel ? 'WhatsApp' : 'Correo'),
+            : `mailto:${encodeURIComponent(r.contacto).replace('%40', '@')}?subject=${encodeURIComponent('Tu link de pago')}&body=${encodeURIComponent(aviso)}` }, tel ? 'WhatsApp' : 'Correo'),
           h('button', { class: 'btn-sm peligro', onclick: () => fijar(null) }, 'Quitar cobro')));
       }
       return nodos;

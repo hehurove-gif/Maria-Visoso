@@ -1,5 +1,5 @@
 import {
-  verifyGoogleIdToken, createSession, readSession, sessionCookie, clearCookie,
+  verifyGoogleIdToken, createSession, readSessionData, sessionCookie, clearCookie,
   cookieValue, COOKIE, adminEmails,
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
@@ -268,9 +268,16 @@ const publicUser = (u) => u && ({ id: u.id, email: u.email, nombre: u.nombre, fo
 
 async function currentUser(request, env) {
   needSecrets(env);
-  const uid = await readSession(env.SESSION_SECRET, cookieValue(request, COOKIE));
-  if (!uid) return null;
-  return env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
+  const s = await readSessionData(env.SESSION_SECRET, cookieValue(request, COOKIE));
+  if (!s) return null;
+  const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(s.uid).first();
+  return u && u.sesion === s.v ? u : null;
+}
+
+async function logout(request, env) {
+  const u = env.SESSION_SECRET ? await currentUser(request, env).catch(() => null) : null;
+  if (u) await env.DB.prepare('UPDATE users SET sesion = sesion + 1 WHERE id = ?').bind(u.id).run();
+  return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
 }
 
 async function requireAdmin(request, env) {
@@ -309,7 +316,7 @@ async function loginGoogle(request, env) {
     u = { ...u, email: g.email, nombre: g.name, foto: g.picture, role, status };
   }
   await env.DB.prepare('INSERT INTO login_events (user_id, at) VALUES (?, ?)').bind(u.id, t).run();
-  const token = await createSession(env.SESSION_SECRET, u.id);
+  const token = await createSession(env.SESSION_SECRET, u.id, Date.now(), u.sesion || 0);
   return json({ user: publicUser(u) }, 200, { 'Set-Cookie': sessionCookie(token) });
 }
 
@@ -358,7 +365,7 @@ async function handleApi(request, env, url) {
     return crearSolicitud(request, env, u ? u.id : null);
   }
   if (pathname === '/api/auth/google' && method === 'POST') return loginGoogle(request, env);
-  if (pathname === '/api/auth/logout' && method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
+  if (pathname === '/api/auth/logout' && method === 'POST') return logout(request, env);
   if (pathname === '/api/me' && method === 'GET') return json({ user: publicUser(await currentUser(request, env)) });
 
   const cobro = pathname.match(/^\/api\/admin\/solicitudes\/(\d+)\/cobro$/);
