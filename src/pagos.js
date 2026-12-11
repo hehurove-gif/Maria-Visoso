@@ -1,7 +1,8 @@
 // Cobro de solicitudes con Stripe Checkout.
 // Lógica adaptada de hehurove-gif/plantilla-stripe: el monto sale de la base de datos,
 // y solo Stripe (webhook firmado o consulta directa) puede marcar algo como pagado.
-import { HttpError, json, readJson } from './http.js';
+import { HttpError, json, readJson, leerCuerpo } from './http.js';
+import { registro } from './registro.js';
 import { entero } from './validar.js';
 import { stripe, firmaValida } from './stripe.js';
 
@@ -178,12 +179,14 @@ export async function iniciarPago(env, token, origen) {
 /** POST /api/stripe/webhook */
 export async function webhook(request, env) {
   if (!env.STRIPE_WEBHOOK_SECRET) throw new HttpError(503, 'Webhook sin configurar.');
-  const cuerpo = await request.text();
+  const cuerpo = await leerCuerpo(request, 500000);
   if (!(await firmaValida(cuerpo, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET))) {
+    registro('webhook_firma_invalida');
     throw new HttpError(400, 'Firma inválida.');
   }
   const ev = JSON.parse(cuerpo);
   const o = ev.data?.object || {};
+  registro('webhook', { tipo: ev.type, objeto: o.id });
 
   if (ev.type.startsWith('checkout.session.') && o.metadata?.app === 'maria-visoso') {
     // Si Stripe cobró una sesión que no alcanzamos a guardar, se registra aquí.

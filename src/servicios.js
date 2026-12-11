@@ -2,10 +2,12 @@
 import { cerrarSesiones, estadoPago, pagosActivos } from './pagos.js';
 import { revisar, cotizar } from '../public/js/checklist.js';
 import { HttpError, json, readJson } from './http.js';
+import { ipDe, huella } from './limite.js';
 import { texto, entero, contacto as limpiarContacto } from './validar.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const MAX_POR_CONTACTO = 3;   // solicitudes por hora
+const MAX_POR_IP = 6;         // para que una sola conexión no agote el tope global
 const MAX_TOTAL = 60;         // tope global por hora contra envíos automáticos
 
 const abrir = (r) => ({ ...r, grupos: JSON.parse(r.grupos) });
@@ -67,8 +69,9 @@ export async function adminSolicitudes(request, env, id) {
     const { results: pagos } = await env.DB.prepare('SELECT solicitud_id, estado, centavos, reembolsado FROM pagos').all();
     const items = results.map((r) => {
       const suyos = pagos.filter((p) => p.solicitud_id === r.id);
+      const { huella: _, ...datos } = r;
       return {
-        ...r,
+        ...datos,
         seleccion: JSON.parse(r.seleccion),
         pago: estadoPago(r, suyos),
         pagoDoble: suyos.filter((p) => p.estado === 'pagado').length > 1,
@@ -114,12 +117,14 @@ export async function crearSolicitud(request, env, userId) {
   try { c = cotizar(abrir(row), b.seleccion); } catch (e) { throw new HttpError(400, e.message); }
 
   const hace1h = now() - 3600;
-  const n = await env.DB.prepare('SELECT COUNT(*) total, COALESCE(SUM(contacto = ?), 0) mias FROM solicitudes WHERE created_at >= ?')
-    .bind(contacto, hace1h).first();
-  if (n.mias >= MAX_POR_CONTACTO || n.total >= MAX_TOTAL) throw new HttpError(429, 'Recibimos varias solicitudes seguidas. Escríbenos por WhatsApp o intenta más tarde.');
+  const ip = ipDe(request);
+  const origen = ip ? await huella(env, ip) : null;
+  const n = await env.DB.prepare('SELECT COUNT(*) total, COALESCE(SUM(contacto = ?), 0) mias, COALESCE(SUM(huella = ?), 0) deaqui FROM solicitudes WHERE created_at >= ?')
+    .bind(contacto, origen, hace1h).first();
+  if (n.mias >= MAX_POR_CONTACTO || n.deaqui >= MAX_POR_IP || n.total >= MAX_TOTAL) throw new HttpError(429, 'Recibimos varias solicitudes seguidas. Escríbenos por WhatsApp o intenta más tarde.');
 
   await env.DB.prepare(
-    'INSERT INTO solicitudes (servicio_id, user_id, servicio_titulo, nombre, contacto, seleccion, total, notas, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(row.id, userId, row.titulo, nombre, contacto, JSON.stringify(c.detalle), c.total, notas, now()).run();
+    'INSERT INTO solicitudes (servicio_id, user_id, servicio_titulo, nombre, contacto, seleccion, total, notas, created_at, huella) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(row.id, userId, row.titulo, nombre, contacto, JSON.stringify(c.detalle), c.total, notas, now(), origen).run();
   return json({ ok: true, total: c.total, detalle: c.detalle }, 201);
 }

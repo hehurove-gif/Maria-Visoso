@@ -1,6 +1,7 @@
 // Pruebas ligadas al OWASP Top 10:2025.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { crear, SERVICIO, SOLICITUD } from './helpers.mjs';
 
 async function conServicio(env) {
@@ -47,4 +48,51 @@ test('A07: cerrar sesión invalida la cookie anterior', async () => {
   assert.equal((await t.call('/api/auth/logout', { method: 'POST', como: 'admin' })).status, 200);
   assert.equal((await t.call('/api/admin/users', { como: 'admin' })).status, 401);
   assert.equal((await t.call('/api/me', { como: 'cliente' })).data.user.email, 'cli@example.com');
+});
+
+test('A02: la API responde con cabeceras de seguridad y _headers define la CSP', async () => {
+  const { env } = await crear();
+  const { default: worker } = await import('../src/index.js');
+  const r = await worker.fetch(new Request('https://sitio.test/api/public/config'), env);
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.match(r.headers.get('Content-Security-Policy'), /default-src 'none'/);
+  const reglas = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  assert.match(reglas, /script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client;/);
+  assert.match(reglas, /frame-ancestors 'none'/);
+  assert.match(reglas, /Strict-Transport-Security/);
+});
+
+test('A06: el límite por IP corta y una sola IP no agota el tope de solicitudes', async () => {
+  const cortado = await crear({ LIMITE: { limit: async () => ({ success: false }) } });
+  const ip = { 'CF-Connecting-IP': '203.0.113.9' };
+  assert.equal((await cortado.call('/api/auth/google', { method: 'POST', body: {}, headers: ip })).status, 429);
+  const t = await conServicio();
+  const enviar = (i, desde) => t.call('/api/public/solicitudes', { method: 'POST', headers: { 'CF-Connecting-IP': desde }, body: SOLICITUD(t.id, { contacto: `p${i}@dom.com` }) });
+  for (let i = 0; i < 6; i++) assert.equal((await enviar(i, '203.0.113.9')).status, 201);
+  assert.equal((await enviar(7, '203.0.113.9')).status, 429);
+  assert.equal((await enviar(8, '198.51.100.4')).status, 201);
+  const lista = await t.call('/api/admin/solicitudes', { como: 'admin' });
+  assert.equal('huella' in lista.data.items[0], false);
+});
+
+test('A09: los rechazos se registran sin el token de pago', async () => {
+  const t = await crear();
+  const vistos = [];
+  const real = console.warn;
+  console.warn = (m) => vistos.push(String(m));
+  try {
+    await t.call('/api/public/pago/' + 'a'.repeat(48), { method: 'POST', headers: { Origin: 'https://otro.test' } });
+  } finally {
+    console.warn = real;
+  }
+  assert.ok(vistos.some((m) => m.includes('"estado":403') && m.includes(':token')));
+  assert.ok(!vistos.join().includes('a'.repeat(48)));
+});
+
+test('A10: un cuerpo enorme o mal formado se rechaza sin error interno', async () => {
+  const t = await crear();
+  const mandar = (raw) => t.call('/api/public/solicitudes', { method: 'POST', raw });
+  assert.equal((await mandar('x'.repeat(30000))).status, 413);
+  for (const raw of ['{', 'null', '[1]', '"a"']) assert.equal((await mandar(raw)).status, 400, raw);
+  assert.equal((await t.call('/api/me', { headers: { Cookie: 'mv_session=%%%.###' } })).status, 200);
 });

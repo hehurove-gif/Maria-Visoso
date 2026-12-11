@@ -18,6 +18,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Límite por IP (aproximado, por ubicación de Cloudflare).
+  "ratelimits": [{ "name": "LIMITE", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } }],
+  // Registro de eventos de seguridad. Sin registros de invocación: llevarían el token del link de pago.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "vars": {
     // Client ID de Google (no es secreto). Ver docs/ADMIN.md.
     "GOOGLE_CLIENT_ID": ""

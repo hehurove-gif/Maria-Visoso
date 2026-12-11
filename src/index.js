@@ -3,6 +3,8 @@ import {
   cookieValue, COOKIE, adminEmails,
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
+import { registro, rutaSegura } from './registro.js';
+import { limitar } from './limite.js';
 import { texto, entero, enlace } from './validar.js';
 import { fijarCobro, verPago, iniciarPago, webhook, misSolicitudes } from './pagos.js';
 import { adminServicios, adminSolicitudes, serviciosPublicos, crearSolicitud } from './servicios.js';
@@ -295,7 +297,7 @@ async function loginGoogle(request, env) {
   try {
     g = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
   } catch (e) {
-    console.warn('Login rechazado:', e.message);
+    registro('login_rechazado', { motivo: e.message });
     throw new HttpError(401, 'No pudimos verificar tu cuenta de Google. Intenta de nuevo.');
   }
   const isAdmin = adminEmails(env).includes(g.email);
@@ -316,6 +318,7 @@ async function loginGoogle(request, env) {
     u = { ...u, email: g.email, nombre: g.name, foto: g.picture, role, status };
   }
   await env.DB.prepare('INSERT INTO login_events (user_id, at) VALUES (?, ?)').bind(u.id, t).run();
+  registro('login', { usuario: u.id, rol: role });
   const token = await createSession(env.SESSION_SECRET, u.id, Date.now(), u.sesion || 0);
   return json({ user: publicUser(u) }, 200, { 'Set-Cookie': sessionCookie(token) });
 }
@@ -347,6 +350,7 @@ async function handleApi(request, env, url) {
   // Stripe no manda Origin: su webhook se autentica con la firma.
   if (pathname === '/api/stripe/webhook' && method === 'POST') return webhook(request, env);
   if (method !== 'GET' && method !== 'HEAD') checkOrigin(request, url);
+  await limitar(request, env, pathname);
   const pago = pathname.match(/^\/api\/public\/pago\/([0-9a-f]{48})$/);
   if (pago && method === 'GET') return verPago(env, pago[1]);
   if (pago && method === 'POST') return iniciarPago(env, pago[1], url.origin);
@@ -370,7 +374,8 @@ async function handleApi(request, env, url) {
 
   const cobro = pathname.match(/^\/api\/admin\/solicitudes\/(\d+)\/cobro$/);
   if (cobro && method === 'PUT') {
-    await requireAdmin(request, env);
+    const admin = await requireAdmin(request, env);
+    registro('admin_cobro', { usuario: admin.id, ruta: pathname });
     return fijarCobro(request, env, Number(cobro[1]));
   }
   if (pathname === '/api/mis-solicitudes' && method === 'GET') {
@@ -381,7 +386,8 @@ async function handleApi(request, env, url) {
 
   const m = pathname.match(/^\/api\/admin\/([a-z]+)(?:\/(\d+))?$/);
   if (m) {
-    await requireAdmin(request, env);
+    const admin = await requireAdmin(request, env);
+    if (method !== 'GET') registro('admin_cambio', { usuario: admin.id, method, ruta: pathname });
     const [, name, rawId] = m;
     const id = rawId ? Number(rawId) : null;
     if (Object.hasOwn(RESOURCES, name)) return crud(request, env, name, id);
@@ -404,8 +410,12 @@ export default {
     try {
       return await handleApi(request, env, url);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
-      console.error(e);
+      const donde = { method: request.method, ruta: rutaSegura(url.pathname) };
+      if (e instanceof HttpError) {
+        if ([401, 403, 413, 429].includes(e.status)) registro('rechazado', { ...donde, estado: e.status });
+        return json({ error: e.message }, e.status);
+      }
+      console.error(JSON.stringify({ evento: 'error_interno', ...donde }), e);
       return json({ error: 'Error interno del servidor.' }, 500);
     }
   },
