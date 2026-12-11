@@ -53,15 +53,32 @@ export function armador(servicio) {
     }));
   };
   const actualizar = () => {
+    const antes = total.textContent;
     try {
       const { total: t } = cotizar(servicio, seleccion());
       total.textContent = t === null ? 'Precio: a cotizar' : 'Total estimado: ' + pesos(t);
     } catch (e) {
       total.textContent = e.message;
     }
+    // Pulso discreto cuando el total cambia
+    if (antes && antes !== total.textContent) {
+      total.classList.remove('cambia');
+      void total.offsetWidth;
+      total.classList.add('cambia');
+    }
+  };
+  /** null si lo elegido es válido; si no, { mensaje, campo } con el primer grupo obligatorio vacío. */
+  const validar = () => {
+    try { cotizar(servicio, seleccion()); return null; } catch (e) {
+      const vacio = [...node.querySelectorAll('fieldset')].find((fs) => {
+        const g = servicio.grupos.find((x) => x.nombre === fs.dataset.grupo);
+        return g && g.obligatorio && !fs.querySelector('input:checked');
+      });
+      return { mensaje: e.message, campo: vacio ? vacio.querySelector('input') : null };
+    }
   };
   node.addEventListener('change', actualizar);
   node.append(total);
   actualizar();
-  return { node, seleccion };
+  return { node, seleccion, validar };
 }

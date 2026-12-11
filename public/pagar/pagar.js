@@ -10,16 +10,12 @@ const el = (tag, props, ...hijos) => {
   n.append(...hijos.filter((h) => h != null));
   return n;
 };
-const api = async (metodo) => {
-  const r = await fetch('/api/public/pago/' + token, { method: metodo });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Ocurrió un error. Intenta de nuevo.');
-  return data;
-};
+// MV.api ya devuelve los errores (incluida la falta de red) en español.
+const api = (metodo) => MV.api('/api/public/pago/' + token, { method: metodo });
 
 async function whatsapp(texto) {
   let numero = (window.MV_CONFIG || {}).whatsapp;
-  try { numero = (await (await fetch('/api/public/config')).json()).whatsapp || numero; } catch { /* queda el de respaldo */ }
+  try { numero = (await MV.api('/api/public/config')).whatsapp || numero; } catch { /* queda el de respaldo */ }
   return el('a', { className: 'btn btn-line', target: '_blank', rel: 'noopener', href: `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, textContent: 'Escribir por WhatsApp' });
 }
 
@@ -46,9 +42,11 @@ async function pintar(intentos) {
     if (p.activo) {
       const boton = el('button', { type: 'button', className: 'btn btn-solid', textContent: 'Pagar con tarjeta' });
       boton.addEventListener('click', async () => {
-        boton.disabled = true;
+        if (boton.disabled) return; // un solo cobro por clic
+        MVUI.ocupado(boton, true, 'Abriendo Stripe…');
         error.textContent = '';
-        try { location.assign((await api('POST')).url); } catch (e) { error.textContent = e.message; boton.disabled = false; }
+        // Si todo sale bien el botón sigue ocupado hasta que el navegador cambie de página.
+        try { location.assign((await api('POST')).url); } catch (e) { MVUI.ocupado(boton, false); MVUI.error(error, e.message); }
       });
       partes.push(boton, el('p', { className: 'note', textContent: 'El cobro lo procesa Stripe. Este sitio no ve ni guarda los datos de tu tarjeta.' }), error);
     } else {
@@ -56,12 +54,14 @@ async function pintar(intentos) {
         await whatsapp(`Hola María, quiero pagar mi solicitud: ${p.servicio}.`));
     }
   } else {
+    if (p.estado === 'pagado') partes.unshift(MVUI.marca());
     partes.push(el('p', { textContent: MENSAJES[p.estado] || '' }), await whatsapp(`Hola María, sobre mi solicitud: ${p.servicio}.`));
   }
   vista.replaceChildren(...partes);
+  MVUI.aparecer(vista);
 }
 
-const fallo = (e) => vista.replaceChildren(el('p', { textContent: e.message }), el('a', { href: '/', textContent: 'Volver al sitio' }));
+const fallo = (e) => { vista.replaceChildren(el('p', { textContent: e.message }), el('a', { href: '/', textContent: 'Volver al sitio' })); MVUI.aparecer(vista); };
 
 // El navegador puede restaurar la página desde caché al volver de Stripe con "atrás".
 addEventListener('pageshow', (ev) => { if (ev.persisted) pintar(0).catch(fallo); });

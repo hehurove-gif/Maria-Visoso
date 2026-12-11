@@ -10,12 +10,19 @@ const el = (tag, props, ...hijos) => {
 };
 const sesion = document.getElementById('sesion');
 let usuario = null;
+// Lo escrito se conserva al cambiar de paquete (no se pierde por curiosear otra opción).
+const borrador = { nombre: '', contacto: '', notas: '' };
 
 // La cuenta es opcional: sirve para ver después las solicitudes y pagarlas desde "Mi cuenta".
 const rellenar = (form) => {
   if (!usuario || !form) return;
-  if (!form.elements.nombre.value) form.elements.nombre.value = usuario.nombre || '';
-  if (!form.elements.contacto.value) form.elements.contacto.value = usuario.email;
+  const poner = (campo, valor) => {
+    if (form.elements[campo].value) return;
+    form.elements[campo].value = valor;
+    form.elements[campo].dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  poner('nombre', usuario.nombre || '');
+  poner('contacto', usuario.email);
 };
 function conSesion(u) {
   usuario = u;
@@ -34,10 +41,9 @@ async function iniciarSesion(cfg) {
   MV.googleButton(boton, conSesion, (e) => { error.textContent = e.message; });
 }
 
-const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(); return r.json(); };
-
 async function inicio() {
-  const [{ items }, cfg] = await Promise.all([get('/api/public/servicios'), get('/api/public/config')]);
+  // La config solo aporta el WhatsApp y el botón de Google: si falla, la lista sigue funcionando.
+  const [{ items }, cfg] = await Promise.all([MV.api('/api/public/servicios'), MV.api('/api/public/config').catch(() => ({}))]);
   const whatsapp = cfg.whatsapp || (window.MV_CONFIG || {}).whatsapp;
   iniciarSesion(cfg);
   if (!items.length) {
@@ -64,13 +70,14 @@ async function inicio() {
     });
     detalle.replaceChildren();
     const visibles = items.filter((s) => s.publico === publico || s.publico === 'ambos');
-    lista.replaceChildren(...visibles.map((s) => {
+    lista.replaceChildren(...visibles.map((s, i) => {
       const b = el('button', { type: 'button', className: 'card' },
         el('small', { textContent: s.personalizable ? 'Personalizable' : 'Paquete listo' }),
         el('strong', { textContent: s.titulo }),
         s.descripcion ? el('span', { textContent: s.descripcion }) : null,
         el('span', { textContent: s.precio_base === null ? 'A cotizar' : (s.personalizable ? 'Desde ' : 'Base ') + pesos(s.precio_base) }));
       b.setAttribute('aria-pressed', 'false');
+      b.style.setProperty('--i', i);
       b.addEventListener('click', () => elegir(s, b));
       return b;
     }));
@@ -90,47 +97,62 @@ async function inicio() {
 function formulario(servicio, whatsapp) {
   const arm = armador(servicio);
   const campo = (texto, input) => el('label', {}, texto, input);
-  const nombre = el('input', { name: 'nombre', required: true, maxLength: 120, autocomplete: 'name' });
-  const contacto = el('input', { name: 'contacto', required: true, maxLength: 120 });
-  const notas = el('textarea', { name: 'notas', rows: 3, maxLength: 1000, placeholder: 'Fechas, número de personas o algo específico que necesites' });
+  const nombre = el('input', { name: 'nombre', required: true, maxLength: 120, autocomplete: 'name', value: borrador.nombre });
+  const contacto = el('input', { name: 'contacto', required: true, maxLength: 120, autocomplete: 'email', placeholder: 'Ej. 5512345678 o nombre@correo.com', value: borrador.contacto });
+  const notas = el('textarea', { name: 'notas', rows: 3, maxLength: 1000, placeholder: 'Fechas, número de personas o algo específico que necesites', value: borrador.notas });
   const web = el('input', { name: 'web', className: 'trampa', tabIndex: -1, autocomplete: 'off' });
   web.setAttribute('aria-hidden', 'true');
-  const error = el('p', { className: 'error' });
+  const error = el('p', { className: 'error', id: 'sv-error' });
   error.setAttribute('role', 'alert');
   const enviar = el('button', { type: 'submit', className: 'btn btn-solid', textContent: 'Enviar solicitud' });
-  const form = el('form', { className: 'card' },
+  const form = el('form', { className: 'card', noValidate: true },
     el('h3', { textContent: servicio.titulo }), arm.node,
     campo('Tu nombre', nombre), campo('Tu WhatsApp o correo', contacto), campo('Algo más específico (opcional)', notas), web,
     el('p', { className: 'note', textContent: 'Usamos tus datos solo para responder esta solicitud. Enviarla no aparta ni cobra tu lugar.' }),
     enviar, error);
+  MVUI.vigilar(form, error);
+  nombre.addEventListener('input', () => { borrador.nombre = nombre.value; });
+  contacto.addEventListener('input', () => { borrador.contacto = contacto.value; });
+  notas.addEventListener('input', () => { borrador.notas = notas.value; });
+  // Al cambiar la selección se quita el aviso de "falta elegir"
+  arm.node.addEventListener('change', () => { error.textContent = ''; arm.node.querySelectorAll('[aria-invalid]').forEach((i) => i.removeAttribute('aria-invalid')); });
 
-  form.addEventListener('submit', async (ev) => {
+  form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    error.textContent = '';
-    enviar.disabled = true;
-    try {
-      const r = await fetch('/api/public/solicitudes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ servicioId: servicio.id, seleccion: arm.seleccion(), nombre: nombre.value, contacto: contacto.value, notas: notas.value, web: web.value }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || 'No se pudo enviar. Intenta de nuevo.');
-      const mensaje = [
-        `Hola María, soy ${nombre.value.trim()}. Envié una solicitud desde tu sitio: ${servicio.titulo}.`,
-        ...(data.detalle || []).map((d) => `• ${d.grupo}: ${d.opciones.join(', ')}`),
-        notas.value.trim() && `Notas: ${notas.value.trim()}`,
-        `Total estimado: ${pesos(data.total)}`,
-      ].filter(Boolean).join('\n');
-      form.replaceChildren(
-        el('h3', { textContent: 'Recibimos tu solicitud' }),
-        el('p', { textContent: 'Te contactaremos para confirmar el horario y te enviaremos tu link de pago.' }),
-        usuario ? el('a', { href: '/cuenta/', textContent: 'Ver mis solicitudes' }) : null,
-        el('a', { className: 'btn btn-solid', target: '_blank', rel: 'noopener', textContent: 'Enviarla también por WhatsApp', href: `https://wa.me/${whatsapp}?text=${encodeURIComponent(mensaje)}` }));
-    } catch (e) {
-      error.textContent = e.message;
-      enviar.disabled = false;
-    }
+    MVUI.limpiar(form, error);
+    // Mismas reglas que el servidor, para avisar sin esperar el viaje
+    const quien = MVUI.limpio(nombre.value);
+    if (!quien) return MVUI.error(error, 'Escribe tu nombre para poder responderte.', nombre, form);
+    const c = MVUI.contacto(contacto.value);
+    if (c.error) return MVUI.error(error, c.error, contacto, form);
+    const falta = arm.validar();
+    if (falta) return MVUI.error(error, falta.mensaje, falta.campo, form);
+
+    return MVUI.una(enviar, async () => {
+      try {
+        const data = await MV.api('/api/public/solicitudes', {
+          method: 'POST',
+          body: JSON.stringify({ servicioId: servicio.id, seleccion: arm.seleccion(), nombre: quien, contacto: contacto.value.trim(), notas: notas.value, web: web.value }),
+        });
+        const mensaje = [
+          `Hola María, soy ${quien}. Envié una solicitud desde tu sitio: ${servicio.titulo}.`,
+          ...(data.detalle || []).map((d) => `• ${d.grupo}: ${d.opciones.join(', ')}`),
+          notas.value.trim() && `Notas: ${notas.value.trim()}`,
+          data.total !== undefined && `Total estimado: ${pesos(data.total)}`,
+        ].filter(Boolean).join('\n');
+        borrador.notas = ''; // la solicitud ya salió; nombre y contacto se conservan para otra
+        const titulo = el('h3', { textContent: 'Recibimos tu solicitud' });
+        form.replaceChildren(
+          MVUI.marca(), titulo,
+          el('p', { textContent: 'Te contactaremos para confirmar el horario y te enviaremos tu link de pago.' }),
+          usuario ? el('a', { href: '/cuenta/', textContent: 'Ver mis solicitudes' }) : null,
+          el('a', { className: 'btn btn-solid', target: '_blank', rel: 'noopener', textContent: 'Enviarla también por WhatsApp', href: `https://wa.me/${whatsapp}?text=${encodeURIComponent(mensaje)}` }));
+        MVUI.aparecer(form);
+        MVUI.enfocar(titulo);
+      } catch (e) {
+        MVUI.error(error, e.message);
+      }
+    }, 'Enviando…');
   });
   return form;
 }
