@@ -15,6 +15,10 @@
     kids.flat().forEach((c) => n.append(c == null ? '' : c));
     return n;
   };
+  // Sesión vencida con el panel abierto: se vuelve a la pantalla de entrada (ver mv.js).
+  window.addEventListener('mv:sesion-vencida', () => login(new Error('Tu sesión terminó. Entra de nuevo para continuar.')));
+  // Botón de una fila: queda ocupado mientras guarda, así un doble clic no repite la acción.
+  const una = (fn, texto) => (ev) => MVUI.una(ev.currentTarget, fn, texto);
   const fecha = (t) => (t ? new Date(t * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const si = (v) => h('span', { class: 'pill ' + (v ? 'si' : 'no') }, v ? 'Sí' : 'No');
 
@@ -34,6 +38,7 @@
     testimonios: {
       titulo: 'Testimonios', nuevo: 'Nuevo testimonio',
       cols: [['texto', 'Testimonio'], ['nombre', 'Nombre'], ['permiso', 'Permiso', 'bool'], ['publicado', 'Publicado', 'bool']],
+      valida: (b) => (b.publicado && !b.permiso ? 'Para publicar un testimonio marca primero que la persona dio su permiso.' : null),
       campos: [
         { k: 'texto', l: 'Testimonio', req: 1, area: 1 },
         { k: 'nombre', l: 'Nombre' },
@@ -48,7 +53,7 @@
       campos: [
         { k: 'titulo', l: 'Título', req: 1 },
         { k: 'descripcion', l: 'Descripción corta', area: 1, rows: 3, max: 400 },
-        { k: 'enlace', l: 'Enlace (https://…)', req: 1, type: 'url', ph: 'https://…' },
+        { k: 'enlace', l: 'Enlace (https://…)', req: 1, type: 'url', ph: 'https://…', pattern: 'https://.+', title: 'El enlace debe empezar con https://' },
         { k: 'orden', l: 'Orden (menor primero)', type: 'number' },
         { k: 'publicado', l: 'Publicar en el sitio', type: 'bool' },
       ],
@@ -109,7 +114,9 @@
     const go = (id) => {
       tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
       main.replaceChildren(h('p', { class: 'loading' }, 'Cargando…'));
-      VISTAS[id](main).catch((e) => main.replaceChildren(h('p', { class: 'a-msg err' }, e.message)));
+      VISTAS[id](main).catch((e) => main.replaceChildren(
+        h('p', { class: 'a-msg err', role: 'alert' }, e.message),
+        h('button', { class: 'btn-sm', onclick: () => go(id) }, 'Reintentar')));
     };
     TABS.forEach(([id, l]) => tabs.append(h('button', { role: 'tab', 'data-id': id, onclick: () => go(id) }, l)));
     app.replaceChildren(
@@ -132,8 +139,8 @@
       const barras = (serie, vacio) => {
         if (!serie.length) return h('p', { class: 'a-bar-empty' }, vacio);
         const max = Math.max(...serie.map((d) => d.n));
-        return h('div', { class: 'a-bars' }, serie.map((d) =>
-          h('i', { style: `height:${Math.max(4, (d.n / max) * 100)}%`, title: `${d.dia}: ${d.n}` })));
+        return h('div', { class: 'a-bars' }, serie.map((d, i) =>
+          h('i', { style: `height:${Math.max(4, (d.n / max) * 100)}%;--i:${i}`, title: `${d.dia}: ${d.n}` })));
       };
       main.replaceChildren(
         h('h2', {}, 'Resumen'),
@@ -177,27 +184,35 @@
             h('td', {}, h('span', { class: 'pill ' + u.status }, u.status)),
             h('td', {}, fecha(u.created_at)), h('td', {}, fecha(u.last_login_at)), h('td', {}, String(u.login_count)),
             h('td', { class: 'acciones' }, u.role === 'admin' ? '' : [
-              u.status !== 'aprobada' && h('button', { class: 'btn-sm', onclick: () => cambiar(u, 'aprobada') }, 'Aprobar'), ' ',
-              u.status !== 'rechazada' && h('button', { class: 'btn-sm', onclick: () => cambiar(u, 'rechazada') }, 'Rechazar'), ' ',
-              h('button', { class: 'btn-sm peligro', onclick: () => borrar(u) }, 'Eliminar')])))
+              u.status !== 'aprobada' && h('button', { class: 'btn-sm', onclick: una(() => cambiar(u, 'aprobada')) }, 'Aprobar'), ' ',
+              u.status !== 'rechazada' && h('button', { class: 'btn-sm', onclick: una(() => cambiar(u, 'rechazada')) }, 'Rechazar'), ' ',
+              h('button', { class: 'btn-sm peligro', onclick: una(() => borrar(u)) }, 'Eliminar')])))
           ))) : h('p', {}, 'Todavía no hay clientes registrados.'));
     },
 
     ajustes: async (main) => {
       const s = await MV.api('/api/admin/ajustes');
-      const msg = h('p', { class: 'a-msg', role: 'status' });
-      const wa = h('input', { id: 'a-wa', value: s.whatsapp || '', inputmode: 'tel', placeholder: '5255…' });
-      const libro = h('input', { id: 'a-libro', value: s.libroUrl || '', placeholder: 'https://…' });
+      const msg = h('p', { class: 'a-msg', role: 'status', id: 'a-msg' });
+      const wa = h('input', { id: 'a-wa', value: s.whatsapp || '', inputmode: 'tel', placeholder: '5255…', maxlength: 25 });
+      const libro = h('input', { id: 'a-libro', value: s.libroUrl || '', placeholder: 'https://…', maxlength: 300, pattern: 'https://.+', title: 'El enlace debe empezar con https://' });
       const sobre = h('textarea', { id: 'a-sobre', rows: 8, maxlength: 1500, placeholder: 'Si lo dejas vacío, se muestra el texto por defecto.' });
       sobre.value = s.sobreMi || '';
       const pagos = h('input', { id: 'a-pagos', type: 'checkbox', checked: !!s.pagosActivos });
       main.replaceChildren(h('h2', {}, 'Ajustes del sitio'), h('form', {
-        class: 'a-form', onsubmit: async (ev) => {
+        class: 'a-form', onsubmit: (ev) => {
           ev.preventDefault();
-          try {
-            await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, sobreMi: sobre.value, pagosActivos: pagos.checked }) });
-            msg.className = 'a-msg ok'; msg.textContent = 'Guardado. El sitio lo mostrará en menos de un minuto.';
-          } catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+          const fallo = (m, campo) => { msg.className = 'a-msg err'; MVUI.error(msg, m, campo); };
+          // Mismas reglas que el servidor: se avisa sin esperar el viaje
+          const digitos = wa.value.replace(/\D/g, '');
+          if (wa.value.trim() && (digitos.length < 8 || digitos.length > 15)) return fallo('El WhatsApp debe tener entre 8 y 15 dígitos, con lada de país.', wa);
+          if (libro.value.trim() && !/^https:\/\/\S+\.\S+$/.test(libro.value.trim())) return fallo('El enlace del libro debe ser completo y empezar con https://', libro);
+          MVUI.limpiar(ev.target, null);
+          return MVUI.una(ev.submitter, async () => {
+            try {
+              await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, sobreMi: sobre.value, pagosActivos: pagos.checked }) });
+              msg.className = 'a-msg ok'; msg.textContent = 'Guardado. El sitio lo mostrará en menos de un minuto.'; MVUI.aparecer(msg);
+            } catch (e) { fallo(e.message); }
+          }, 'Guardando…');
         } },
         h('label', { for: 'a-wa' }, 'WhatsApp (con lada de país, solo números)', wa),
         h('label', { for: 'a-libro' }, 'Enlace de Amazon del libro', libro),
@@ -238,7 +253,7 @@
       const publico = h('select', { id: 's-publico' },
         [['personas', 'Personas'], ['organizaciones', 'Organizaciones'], ['ambos', 'Ambos']].map(([k, l]) => h('option', { value: k }, l)));
       publico.value = v.publico;
-      const precio = h('input', { id: 's-precio', type: 'number', min: 0, step: 1, value: v.precio_base ?? '', placeholder: 'Vacío = a cotizar' });
+      const precio = h('input', { id: 's-precio', type: 'number', min: 0, max: 1000000, step: 1, value: v.precio_base ?? '', placeholder: 'Vacío = a cotizar' });
       const perso = h('input', { id: 's-perso', type: 'checkbox', checked: !!v.personalizable });
       const lista = h('textarea', { id: 's-lista', rows: 16, spellcheck: 'false' });
       lista.value = row ? C.aTexto(row.grupos) : PLANTILLA;
@@ -259,15 +274,22 @@
         } catch (e) { vista.replaceChildren(h('p', { class: 'a-msg err' }, e.message)); }
       };
       form.oninput = previa;
-      form.onsubmit = async (ev) => {
+      form.onsubmit = (ev) => {
         ev.preventDefault();
-        try {
-          await MV.api('/api/admin/servicios' + (editando ? '/' + editando : ''), { method: editando ? 'PUT' : 'POST', body: JSON.stringify(datos()) });
-          await VISTAS.servicios(main);
-          const aviso = main.querySelector('.a-msg');
-          aviso.className = 'a-msg ok';
-          aviso.textContent = pub.checked ? 'Guardado y publicado.' : 'Guardado como borrador (no se ve en el sitio).';
-        } catch (e) { error(e); }
+        return MVUI.una(ev.submitter, async () => {
+          try {
+            const d = datos(); // revisa la checklist antes de enviar
+            const mal = C.revisar(d.grupos, d.personalizable);
+            if (mal) throw new Error(mal);
+            if (!d.titulo.trim()) { titulo.focus(); throw new Error('El servicio necesita un nombre.'); }
+            await MV.api('/api/admin/servicios' + (editando ? '/' + editando : ''), { method: editando ? 'PUT' : 'POST', body: JSON.stringify(d) });
+            await VISTAS.servicios(main);
+            const aviso = main.querySelector('.a-msg');
+            aviso.className = 'a-msg ok';
+            aviso.textContent = d.publicado ? 'Guardado y publicado.' : 'Guardado como borrador (no se ve en el sitio).';
+            MVUI.aparecer(aviso);
+          } catch (e) { error(e); }
+        }, 'Guardando…');
       };
       const campo = (l, input) => h('label', { for: input.id }, l, input);
       const marca = (l, input) => h('label', { for: input.id, class: 'radio' }, input, l);
@@ -308,7 +330,7 @@
           h('td', { class: 'acciones' },
             h('button', { class: 'btn-sm', onclick: () => abrir(row, row.id) }, 'Editar'), ' ',
             h('button', { class: 'btn-sm', onclick: () => abrir({ ...row, titulo: row.titulo + ' (copia)', publicado: 0 }, null) }, 'Duplicar'), ' ',
-            h('button', { class: 'btn-sm peligro', onclick: () => borrar(row) }, 'Eliminar'))))))
+            h('button', { class: 'btn-sm peligro', onclick: una(() => borrar(row)) }, 'Eliminar'))))))
       ) : h('p', {}, 'Aún no hay servicios. Crea el primero: la checklist ya viene prellenada como plantilla.'));
   };
 
@@ -320,6 +342,7 @@
       catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
     };
     const estado = (r, nuevo) => hacer(r.id, { method: 'PATCH', body: JSON.stringify({ estado: nuevo }) });
+    const errorMonto = (m, campo) => { msg.className = 'a-msg err'; MVUI.error(msg, m, campo); };
 
     const PAGO = { pagado: ['si', 'pagado'], procesando: ['pendiente', 'en proceso'], pendiente: ['pendiente', 'por pagar'], reembolsado: ['no', 'reembolsado'], reembolso_parcial: ['no', 'reembolso parcial'] };
     const cobro = (r) => {
@@ -331,8 +354,19 @@
 
       const monto = h('input', { type: 'number', min: 10, max: 999999, step: 1, value: r.monto_cobrar || r.total || '', 'aria-label': 'Monto a cobrar en pesos', class: 'a-monto' });
       const fijar = (valor) => hacer(`${r.id}/cobro`, { method: 'PUT', body: JSON.stringify({ monto: valor }) });
+      // Los inputs de monto no están en un <form>: el navegador no valida solo, se revisa aquí.
+      const cobrar = () => {
+        const n = Number(monto.value);
+        if (monto.value.trim() === '' || !Number.isInteger(n) || n < 10 || n > 999999) {
+          return errorMonto('El monto debe ser un número entero de pesos, entre $10 y $999,999.', monto);
+        }
+        monto.removeAttribute('aria-invalid');
+        return fijar(n);
+      };
+      monto.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') cobrar(); });
+      monto.addEventListener('input', () => monto.removeAttribute('aria-invalid'));
       nodos.push(h('div', { class: 'a-cobro' }, '$', monto,
-        h('button', { class: 'btn-sm', onclick: () => fijar(Number(monto.value)) }, r.pago === 'pendiente' ? 'Cambiar' : 'Cobrar')));
+        h('button', { class: 'btn-sm', onclick: una(cobrar) }, r.pago === 'pendiente' ? 'Cambiar' : 'Cobrar')));
       if (r.pago === 'pendiente' && r.token) {
         const link = `${location.origin}/pagar/?s=${r.token}`;
         const aviso = `Hola ${r.nombre}, aquí está tu link para pagar «${r.servicio_titulo}»: ${link}`;
@@ -345,7 +379,7 @@
           h('a', { class: 'btn-sm', target: '_blank', rel: 'noopener', href: tel
             ? `https://wa.me/${tel}?text=${encodeURIComponent(aviso)}`
             : `mailto:${encodeURIComponent(r.contacto).replace('%40', '@')}?subject=${encodeURIComponent('Tu link de pago')}&body=${encodeURIComponent(aviso)}` }, tel ? 'WhatsApp' : 'Correo'),
-          h('button', { class: 'btn-sm peligro', onclick: () => fijar(null) }, 'Quitar cobro')));
+          h('button', { class: 'btn-sm peligro', onclick: una(() => fijar(null)) }, 'Quitar cobro')));
       }
       return nodos;
     };
@@ -364,9 +398,9 @@
           h('td', {}, cobro(r)),
           h('td', {}, h('span', { class: 'pill ' + (r.estado === 'nueva' ? 'pendiente' : r.estado === 'atendida' ? 'si' : 'no') }, r.estado)),
           h('td', { class: 'acciones' },
-            r.estado !== 'atendida' && h('button', { class: 'btn-sm', onclick: () => estado(r, 'atendida') }, 'Atendida'), ' ',
-            r.estado !== 'descartada' && h('button', { class: 'btn-sm', onclick: () => estado(r, 'descartada') }, 'Descartar'), ' ',
-            h('button', { class: 'btn-sm peligro', onclick: () => confirm('¿Eliminar esta solicitud?') && hacer(r.id, { method: 'DELETE' }) }, 'Eliminar'))))))
+            r.estado !== 'atendida' && h('button', { class: 'btn-sm', onclick: una(() => estado(r, 'atendida')) }, 'Atendida'), ' ',
+            r.estado !== 'descartada' && h('button', { class: 'btn-sm', onclick: una(() => estado(r, 'descartada')) }, 'Descartar'), ' ',
+            h('button', { class: 'btn-sm peligro', onclick: una(() => confirm('¿Eliminar esta solicitud?') && hacer(r.id, { method: 'DELETE' })) }, 'Eliminar'))))))
       ) : h('p', {}, 'Todavía no llegan solicitudes.'));
   };
 
@@ -375,7 +409,7 @@
     VISTAS[name] = async function (main) {
       const def = DEFS[name];
       const { items } = await MV.api('/api/admin/' + name);
-      const msg = h('p', { class: 'a-msg', role: 'status' });
+      const msg = h('p', { class: 'a-msg', role: 'status', id: `msg-${name}` });
       let editando = null;
       const form = h('form', { class: 'a-form', hidden: true });
       const titulo = h('h3');
@@ -390,7 +424,7 @@
           let input;
           if (c.type === 'bool') input = h('input', { id, type: 'checkbox', checked: !!val });
           else if (c.area) input = h('textarea', { id, rows: c.rows || 4, maxlength: c.max || 1200, required: !!c.req }), input.value = val ?? '';
-          else input = h('input', { id, type: c.type || 'text', placeholder: c.ph, value: val ?? '', required: !!c.req });
+          else input = h('input', { id, type: c.type || 'text', placeholder: c.ph, value: val ?? '', required: !!c.req, pattern: c.pattern, title: c.title, maxlength: c.type ? null : 160 });
           input.dataset.k = c.k;
           form.append(h('label', { for: id, class: c.type === 'bool' ? 'radio' : '' }, c.type === 'bool' ? [input, c.l] : [c.l, input]));
         });
@@ -401,16 +435,25 @@
         form.querySelector('input, textarea').focus();
       };
 
-      form.addEventListener('submit', async (ev) => {
+      form.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const body = {};
         form.querySelectorAll('[data-k]').forEach((i) => {
           body[i.dataset.k] = i.type === 'checkbox' ? i.checked : (i.type === 'number' ? (i.value === '' ? 0 : Number(i.value)) : i.value);
         });
-        try {
-          await MV.api(`/api/admin/${name}${editando ? '/' + editando.id : ''}`, { method: editando ? 'PATCH' : 'POST', body: JSON.stringify(body) });
-          VISTAS[name](main);
-        } catch (e) { msg.className = 'a-msg err'; msg.textContent = e.message; }
+        const fallo = (m, campo) => { msg.className = 'a-msg err'; MVUI.error(msg, m, campo, form); };
+        // "required" deja pasar un texto de solo espacios: se revisa aquí
+        const vacio = def.campos.find((c) => c.req && c.type !== 'bool' && !String(body[c.k] ?? '').trim());
+        if (vacio) return fallo(`Falta completar: ${vacio.l.replace(/\s*\(.*$/, '')}.`, form.querySelector(`[data-k="${vacio.k}"]`));
+        const mal = def.valida && def.valida(body);
+        if (mal) return fallo(mal, form.querySelector('[data-k="permiso"]'));
+        MVUI.limpiar(form, null);
+        return MVUI.una(ev.submitter, async () => {
+          try {
+            await MV.api(`/api/admin/${name}${editando ? '/' + editando.id : ''}`, { method: editando ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+            VISTAS[name](main);
+          } catch (e) { fallo(e.message); }
+        }, 'Guardando…');
       });
 
       const borrar = async (row) => {
@@ -428,7 +471,7 @@
             def.cols.map(([k, , t]) => h('td', {}, t === 'bool' ? si(row[k]) : (row[k] ?? ''))),
             h('td', { class: 'acciones' },
               h('button', { class: 'btn-sm', onclick: () => abrir(row) }, 'Editar'), ' ',
-              h('button', { class: 'btn-sm peligro', onclick: () => borrar(row) }, 'Eliminar'))))))
+              h('button', { class: 'btn-sm peligro', onclick: una(() => borrar(row)) }, 'Eliminar'))))))
         ) : h('p', {}, 'Aún no hay registros. Crea el primero con el botón de arriba.'));
     };
   });
