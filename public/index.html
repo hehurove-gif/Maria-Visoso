@@ -181,7 +181,7 @@
       <form id="form-agenda" class="card" data-reveal="right" novalidate>
         <h3>Solicitar sesión</h3>
         <label>Tu nombre
-          <input name="nombre" autocomplete="name" required>
+          <input name="nombre" autocomplete="name" required maxlength="80">
         </label>
         <label>¿Qué te interesa?
           <select name="servicio" id="servicio" required>
@@ -199,7 +199,7 @@
           <label class="radio"><input type="radio" name="modalidad" value="presencial"> Presencial</label>
         </fieldset>
         <label>Días y horarios que te funcionan
-          <textarea name="horarios" rows="2" placeholder="Ej. martes o jueves por la tarde"></textarea>
+          <textarea name="horarios" rows="2" maxlength="300" placeholder="Ej. martes o jueves por la tarde"></textarea>
         </label>
         <button class="btn btn-solid" type="submit">Enviar solicitud por WhatsApp</button>
         <p class="error" id="form-error" role="alert"></p>
@@ -211,7 +211,7 @@
       <p>Sesiones, círculos, talleres, cursos o retiros: regálale a alguien un espacio para su bienestar.</p>
       <form id="form-regalo" class="inline-form" data-reveal="up" novalidate>
         <label>Tu nombre
-          <input name="quien" autocomplete="name" required>
+          <input name="quien" autocomplete="name" required maxlength="80">
         </label>
         <label>¿Qué quieres regalar?
           <select name="que">
@@ -222,6 +222,7 @@
           </select>
         </label>
         <button class="btn btn-light" type="submit">Pedir mi vale</button>
+        <p class="error" id="regalo-error" role="alert"></p>
       </form>
     </section>
   </main>

@@ -6,7 +6,8 @@
     .catch(() => null)
     .then((remote) => {
       const cfg = Object.assign({}, base);
-      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios', 'recursos', 'articulos', 'sobreMi', 'hayServicios'].forEach((k) => { if (remote[k] !== undefined) cfg[k] = remote[k]; });
+      // Un valor vacío del servidor (p. ej. WhatsApp en blanco) no pisa el respaldo de config.js.
+      if (remote) ['whatsapp', 'libroUrl', 'pagosActivos', 'eventos', 'testimonios', 'recursos', 'articulos', 'sobreMi', 'hayServicios'].forEach((k) => { if (remote[k] !== undefined && remote[k] !== null && remote[k] !== '') cfg[k] = remote[k]; });
       start(cfg);
     });
 
@@ -41,8 +42,10 @@
   // El acceso a "Arma tu servicio" aparece cuando hay al menos uno publicado
   if (cfg.hayServicios) document.querySelectorAll('.ver-servicios').forEach((a) => { a.hidden = false; });
 
-  // Libro
-  $('#libro-link').href = cfg.libroUrl || '#';
+  // Libro: sin enlace válido el botón se oculta (un "#" abriría una pestaña en blanco)
+  const libro = $('#libro-link');
+  if (/^https:\/\//.test(cfg.libroUrl || '')) libro.href = cfg.libroUrl;
+  else libro.hidden = true;
 
   // Próximas fechas
   const ul = $('#eventos');
@@ -148,36 +151,56 @@
     })
   );
 
+  // Abre WhatsApp. Si el navegador bloquea la ventana, deja un enlace para abrirla a mano.
+  let enviando = false;
+  const abrirWhatsApp = (url, salida) => {
+    if (enviando) return; // doble clic: una sola ventana
+    enviando = true;
+    setTimeout(() => { enviando = false; }, 1500);
+    const w = window.open(url, '_blank'); // con "noopener" el navegador no dice si la abrió
+    if (w) { w.opener = null; return; }
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir WhatsApp';
+    salida.textContent = 'Tu navegador bloqueó la ventana de WhatsApp. ';
+    salida.appendChild(a);
+    MVUI.aparecer(salida);
+  };
+
   // Formulario de agenda
-  $('#form-agenda').addEventListener('submit', (ev) => {
+  const fAgenda = $('#form-agenda'), errAgenda = $('#form-error');
+  MVUI.vigilar(fAgenda, errAgenda);
+  fAgenda.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const f = ev.target, err = $('#form-error');
-    const nombre = f.nombre.value.trim();
+    const f = ev.target;
+    MVUI.limpiar(f, errAgenda);
+    const nombre = MVUI.limpio(f.nombre.value);
     if (!nombre) {
-      err.textContent = 'Escribe tu nombre para poder enviar la solicitud.';
-      f.nombre.focus();
+      MVUI.error(errAgenda, 'Escribe tu nombre para poder enviar la solicitud.', f.nombre, f);
       return;
     }
-    err.textContent = '';
+    const horarios = MVUI.limpio(f.horarios.value);
     const msg = [
       'Hola María, soy ' + nombre + '.',
       'Quiero agendar: ' + f.servicio.value + ' (' + f.modalidad.value + ').',
-      f.horarios.value.trim() && 'Horarios que me funcionan: ' + f.horarios.value.trim() + '.',
+      horarios && 'Horarios que me funcionan: ' + horarios + '.',
       'Entiendo que el lugar se confirma con el pago completo por adelantado.'
     ].filter(Boolean).join('\n');
-    window.open(wa(msg), '_blank', 'noopener');
+    abrirWhatsApp(wa(msg), errAgenda);
   });
 
   // Vale de regalo
-  $('#form-regalo').addEventListener('submit', (ev) => {
+  const fRegalo = $('#form-regalo'), errRegalo = $('#regalo-error');
+  MVUI.vigilar(fRegalo, errRegalo);
+  fRegalo.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = ev.target;
-    const quien = f.quien.value.trim();
-    if (!quien) { f.quien.focus(); return; }
-    window.open(
-      wa('Hola María, soy ' + quien + '. Quiero regalar: ' + f.que.value + '. ¿Me ayudas con el vale de regalo?'),
-      '_blank', 'noopener'
-    );
+    MVUI.limpiar(f, errRegalo);
+    const quien = MVUI.limpio(f.quien.value);
+    if (!quien) {
+      MVUI.error(errRegalo, 'Escribe tu nombre para pedir el vale.', f.quien, f);
+      return;
+    }
+    abrirWhatsApp(wa('Hola María, soy ' + quien + '. Quiero regalar: ' + f.que.value + '. ¿Me ayudas con el vale de regalo?'), errRegalo);
   });
   }
 })();
