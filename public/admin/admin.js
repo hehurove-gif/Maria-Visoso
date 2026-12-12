@@ -18,6 +18,8 @@
   // Sesión vencida con el panel abierto: se vuelve a la pantalla de entrada (ver mv.js).
   window.addEventListener('mv:sesion-vencida', () => login(new Error('Tu sesión terminó. Entra de nuevo para continuar.')));
   // Botón de una fila: queda ocupado mientras guarda, así un doble clic no repite la acción.
+  // El botón que envió el formulario; si el navegador no lo informa (requestSubmit), el primero de tipo submit.
+  const botonDe = (ev) => ev.submitter || ev.target.querySelector('[type=submit]');
   const una = (fn, texto) => (ev) => MVUI.una(ev.currentTarget, fn, texto);
   const fecha = (t) => (t ? new Date(t * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const si = (v) => h('span', { class: 'pill ' + (v ? 'si' : 'no') }, v ? 'Sí' : 'No');
@@ -207,7 +209,7 @@
           if (wa.value.trim() && (digitos.length < 8 || digitos.length > 15)) return fallo('El WhatsApp debe tener entre 8 y 15 dígitos, con lada de país.', wa);
           if (libro.value.trim() && !/^https:\/\/\S+\.\S+$/.test(libro.value.trim())) return fallo('El enlace del libro debe ser completo y empezar con https://', libro);
           MVUI.limpiar(ev.target, null);
-          return MVUI.una(ev.submitter, async () => {
+          return MVUI.una(botonDe(ev), async () => {
             try {
               await MV.api('/api/admin/ajustes', { method: 'PUT', body: JSON.stringify({ whatsapp: wa.value, libroUrl: libro.value, sobreMi: sobre.value, pagosActivos: pagos.checked }) });
               msg.className = 'a-msg ok'; msg.textContent = 'Guardado. El sitio lo mostrará en menos de un minuto.'; MVUI.aparecer(msg);
@@ -276,7 +278,7 @@
       form.oninput = previa;
       form.onsubmit = (ev) => {
         ev.preventDefault();
-        return MVUI.una(ev.submitter, async () => {
+        return MVUI.una(botonDe(ev), async () => {
           try {
             const d = datos(); // revisa la checklist antes de enviar
             const mal = C.revisar(d.grupos, d.personalizable);
@@ -448,7 +450,7 @@
         const mal = def.valida && def.valida(body);
         if (mal) return fallo(mal, form.querySelector('[data-k="permiso"]'));
         MVUI.limpiar(form, null);
-        return MVUI.una(ev.submitter, async () => {
+        return MVUI.una(botonDe(ev), async () => {
           try {
             await MV.api(`/api/admin/${name}${editando ? '/' + editando.id : ''}`, { method: editando ? 'PATCH' : 'POST', body: JSON.stringify(body) });
             VISTAS[name](main);

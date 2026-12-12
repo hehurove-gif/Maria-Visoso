@@ -212,8 +212,9 @@ footer .credit a { color: #A9CDD1; }
 
 /* ===== Microanimaciones sutiles =====
    Efectos cortos y discretos. Con "reducir movimiento" se apagan (bloque al final). */
-@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
+/* Entrada suave de cada página (sin View Transitions: lanzan errores si se navega rápido) */
+@keyframes pagina { from { opacity: 0; } }
+body { animation: pagina .35s ease-out both; }
 
 /* Encabezado: sombra al bajar y barra fina de avance de lectura */
 .top { transition: box-shadow .3s ease; }
@@ -285,4 +286,5 @@ footer a { color: #D7ECEE; }
   .ok-marca circle, .ok-marca path { animation: none; stroke-dashoffset: 0; }
   .cargando::after { animation-duration: 2.4s; }
   .top::after, .top nav a:not(.nav-cta) { transition: none; }
+  body { animation: none; }
 }
