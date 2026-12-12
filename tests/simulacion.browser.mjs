@@ -197,7 +197,7 @@ async function landing() {
   const pm = await pagina(cm, 'landing');
   await pm.goto(BASE + '/', { waitUntil: 'networkidle' });
   await sinDesborde(pm, 'móvil 375');
-  const chicos = await pm.evaluate(() => [...document.querySelectorAll('.top nav a')].filter((a) => a.getBoundingClientRect().height < 40).length);
+  const chicos = await pm.evaluate(() => [...document.querySelectorAll('.top nav a')].filter((a) => a.offsetParent && a.getBoundingClientRect().height < 40).length);
   rec('landing', 'móvil: enlaces del menú de al menos 40 px de alto', chicos === 0, `${chicos} enlaces más bajos que 40 px`);
   await cm.close();
 }
@@ -616,7 +616,7 @@ async function journey() {
   await p.waitForSelector('.opciones button');
   await p.locator('.opciones button', { hasText: 'Proceso 1 a 1' }).click();
   await p.check('.armador input[value="Llamada"]');
-  const nombre = 'Recorrido Ana ' + contador;
+  const nombre = 'Recorrido Ana ' + Date.now();
   await p.fill('form.card [name=nombre]', nombre);
   await p.fill('form.card [name=contacto]', unico());
   await p.fill('form.card [name=notas]', 'Prefiero tardes');

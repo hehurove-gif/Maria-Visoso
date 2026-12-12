@@ -85,18 +85,6 @@
   }
 
   // Tarjetas: recursos gratuitos y blog
-  const vacio = (ul, texto, linkTexto) => {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.append(texto + ' ');
-    if (linkTexto) {
-      const a = document.createElement('a');
-      a.href = wa('Hola María, quiero enterarme cuando haya ' + linkTexto + '.');
-      a.textContent = 'Avísame por WhatsApp';
-      li.appendChild(a);
-    }
-    ul.appendChild(li);
-  };
   const tarjeta = (ul, titulo, desc, href, accion, ext) => {
     const li = document.createElement('li');
     const h = document.createElement('h3');
@@ -112,11 +100,12 @@
   };
   const recursos = cfg.recursos || [];
   const ulR = $('#lista-recursos');
-  if (!recursos.length) vacio(ulR, 'Estamos preparando los primeros recursos.', 'nuevos recursos gratuitos');
+  // Sin contenido, la sección y su enlace del menú se esconden (no se muestran bloques vacíos)
+  if (!recursos.length) { $('#recursos').hidden = true; document.querySelectorAll('a[href="#recursos"]').forEach((l) => { l.hidden = true; }); }
   recursos.forEach((x) => tarjeta(ulR, x.titulo, x.descripcion, x.enlace, 'Abrir recurso', true));
   const articulos = cfg.articulos || [];
   const ulB = $('#lista-blog');
-  if (!articulos.length) vacio(ulB, 'Pronto publicaremos los primeros artículos.', 'nuevos artículos en el blog');
+  if (!articulos.length) { $('#blog').hidden = true; document.querySelectorAll('nav a[href="/blog/"]').forEach((l) => { l.hidden = true; }); }
   else $('#blog-todos').hidden = false;
   articulos.slice(0, 3).forEach((x) => tarjeta(ulB, x.titulo, x.resumen, '/blog/?id=' + x.id, 'Leer artículo', false));
 
@@ -138,8 +127,8 @@
 
   // Nota de pago según el estado de la integración
   $('#nota-pago').textContent = cfg.pagosActivos
-    ? 'Cuando María confirme tu solicitud recibirás tu link para pagar y apartar tu lugar.'
-    : 'Por ahora envías tu solicitud por WhatsApp y te comparto el enlace de pago para confirmar tu lugar.';
+    ? 'Cuando María confirme, recibirás tu link de pago.'
+    : 'Por ahora la solicitud va por WhatsApp y ahí te comparto el link de pago.';
 
   // Botones que preseleccionan el servicio
   document.querySelectorAll('[data-servicio]').forEach((el) =>
